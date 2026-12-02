@@ -35,6 +35,11 @@ import { GuestCheckinPage } from '@/features/stay/GuestCheckinPage';
 import { EnquirePage } from '@/features/stay/EnquirePage';
 import { FilesPage } from '@/features/files/FilesPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { DeskShell } from '@/features/desk/DeskShell';
+import { TodayPage } from '@/features/desk/TodayPage';
+import { BookingsPage as DeskBookingsPage } from '@/features/desk/BookingsPage';
+import { UnitsPage as DeskUnitsPage } from '@/features/desk/UnitsPage';
+import { GuestsPage as DeskGuestsPage } from '@/features/desk/GuestsPage';
 import { HomeRoute } from './HomeRoute';
 import { RouteGuard } from '@/components/layout/RouteGuard';
 
@@ -64,6 +69,17 @@ export const router = createBrowserRouter([
           // Chrome-less full-screen tablet board (Phase 3) — no sidebar/topbar,
           // meant to be pinned on a housekeeping tablet.
           { path: '/housekeeping/board', element: <RouteGuard><HousekeepingBoardPage /></RouteGuard> },
+          // (Desk) The day-shaped front desk: Today, Bookings, Units, Guests. Its own frame (no
+          // sidebar); every page is guarded here and again by the DeskShell's RouteGuard.
+          {
+            element: <DeskShell />,
+            children: [
+              { path: '/desk', element: <RouteGuard><TodayPage /></RouteGuard> },
+              { path: '/desk/bookings', element: <RouteGuard><DeskBookingsPage /></RouteGuard> },
+              { path: '/desk/units', element: <RouteGuard><DeskUnitsPage /></RouteGuard> },
+              { path: '/desk/guests', element: <RouteGuard><DeskGuestsPage /></RouteGuard> },
+            ],
+          },
           {
             element: <AppShell />,
             children: [

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { LogOut, Menu } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { LogOut, Menu, Sun } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { useActivePropertyStore } from '@/store/activeProperty';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,8 @@ export function Topbar({ onOpenNav }: Props) {
   const clearActiveProperty = useActivePropertyStore((s) => s.clear);
   const navigate = useNavigate();
   const time = useGaboroneClock();
+  // (Desk) The way into the day-shaped Desk, for anyone who can open its Today screen.
+  const canDesk = useAuthStore((s) => s.hasPerm('cockpit.read'));
 
   async function handleLogout() {
     try {
@@ -64,6 +66,15 @@ export function Topbar({ onOpenNav }: Props) {
           <span className="h-1.5 w-1.5 rounded-full bg-terra" />
           {time} CAT · Gaborone
         </div>
+        {canDesk && (
+          <Link
+            to="/desk"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-forest px-3 text-[12px] text-cream hover:bg-forest-2"
+            title="The front desk, in the order the day happens"
+          >
+            <Sun className="h-3.5 w-3.5" /> Desk
+          </Link>
+        )}
         <NotificationBell />
         <div className="flex items-center gap-2 border-l border-line pl-2 md:gap-3 md:pl-5">
           <div className="hidden text-right leading-tight sm:block">

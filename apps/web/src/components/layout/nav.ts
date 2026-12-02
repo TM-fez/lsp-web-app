@@ -184,7 +184,28 @@ export function homePathFor(hasPerm: (perm: string) => boolean): string | null {
  * this to show a plain "no access" page instead. `/` is left to HomeRoute, which already
  * redirects anyone without the cockpit to their own home.
  */
+/**
+ * (Desk) The Desk's own screens. They sit outside the three workspaces on purpose — the Desk is
+ * organised by the day, not by department — but the same guard and tab-title rules apply, so
+ * they are listed here for permForPath / titleForPath. Each `perm` is the one its main request
+ * needs on the server (cockpit board, reservations list, contacts list).
+ */
+export const DESK_ITEMS: { to: string; label: string; perm: string }[] = [
+  { to: '/desk', label: 'Today', perm: 'cockpit.read' },
+  { to: '/desk/bookings', label: 'Bookings', perm: 'reservations.read' },
+  { to: '/desk/units', label: 'Units', perm: 'cockpit.read' },
+  { to: '/desk/guests', label: 'Guests', perm: 'crm.contacts.read' },
+];
+
+/** The Desk item for this exact path (Desk screens have no sub-pages). */
+function deskItemFor(pathname: string) {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  return DESK_ITEMS.find((d) => d.to === path) ?? null;
+}
+
 export function permForPath(pathname: string): string | null {
+  const desk = deskItemFor(pathname);
+  if (desk) return desk.perm;
   let best: { perm: string | null; len: number } | null = null;
   for (const ws of WORKSPACES) {
     for (const item of ws.items) {
@@ -204,6 +225,8 @@ export function permForPath(pathname: string): string | null {
  * permForPath; anything else (and the cockpit) gets the plain product name.
  */
 export function titleForPath(pathname: string): string {
+  const desk = deskItemFor(pathname);
+  if (desk) return `${desk.label} · Desk · Lifestyle`;
   let best: { label: string; len: number } | null = null;
   for (const ws of WORKSPACES) {
     for (const item of ws.items) {

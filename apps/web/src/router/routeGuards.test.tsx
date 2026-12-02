@@ -59,6 +59,11 @@ const PROTECTED: Record<string, { sample: string; api: string | null }> = {
   '/finance': { sample: '/finance', api: 'invoices.read' },
   '/files': { sample: '/files', api: 'files.library' },
   '/settings': { sample: '/settings', api: null },
+  // (Desk) Today and Units read the cockpit board; Bookings the reservations list; Guests contacts.
+  '/desk': { sample: '/desk', api: 'cockpit.read' },
+  '/desk/bookings': { sample: '/desk/bookings', api: 'reservations.read' },
+  '/desk/units': { sample: '/desk/units', api: 'cockpit.read' },
+  '/desk/guests': { sample: '/desk/guests', api: 'crm.contacts.read' },
 };
 // '/' is handled by HomeRoute (section 4). Pages that open to the public or just redirect:
 const PUBLIC = ['/login', '/stay', '/stay/manage', '/stay/checkin', '/enquire'];

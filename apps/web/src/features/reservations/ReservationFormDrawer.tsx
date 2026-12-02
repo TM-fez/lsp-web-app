@@ -55,7 +55,13 @@ interface Props {
    * (Calendar) A new booking started from an empty square on the board: that unit and that
    * night are filled in. Ignored when editing. Pass a stable object — it resets the form.
    */
-  initial?: { room_id?: string; check_in_date?: string; check_out_date?: string } | null;
+  initial?: {
+    room_id?: string;
+    check_in_date?: string;
+    check_out_date?: string;
+    /** (Desk) A booking started from a guest's card already knows who it is for. */
+    guest?: { id: string; name: string };
+  } | null;
 }
 
 export function ReservationFormDrawer({ open, onOpenChange, reservation, rooms, canUpdate, canCancel, initial }: Props) {
@@ -170,7 +176,11 @@ export function ReservationFormDrawer({ open, onOpenChange, reservation, rooms, 
 
   useEffect(() => {
     if (!open) return;
-    setGuest(reservation ? { id: reservation.contact_id, name: reservation.guest_name ?? 'Guest' } : null);
+    setGuest(
+      reservation
+        ? { id: reservation.contact_id, name: reservation.guest_name ?? 'Guest' }
+        : (initial?.guest ?? null),
+    );
     setCoordinator(
       reservation?.booking_coordinator_id
         ? { id: reservation.booking_coordinator_id, name: reservation.booking_coordinator_name ?? 'Contact' }
