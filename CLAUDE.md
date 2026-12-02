@@ -381,6 +381,15 @@ export function useCreateRoom() {
 - `components/ui/` is hand-written shadcn-*style*, not CLI-generated. `Dialog` is styled as a
   right-side drawer — hence `*FormDrawer.tsx`.
 
+**The Desk (`/desk`, 2026-12).** A day-shaped front desk beside the classic portal — Today,
+Bookings, Units, Guests (`features/desk/`). It reuses the classic hooks, drawers and every server
+rule; it adds no endpoint. Its rules: anything named on a Desk screen opens in place through
+`useDeskPanels()` (booking / guest / unit / new booking — one panel at a time, never a jump to
+another screen to search again); every Desk list refreshes itself (`DESK_LIVE_MS`); Today reads in
+the order the day happens (leaving → units being readied → arriving → website). The booking panel
+*is* `ReservationFormDrawer`, so money stays in one place. Desk routes are listed in `DESK_ITEMS`
+(`nav.ts`) for the route guard. The classic portal stays the home page until the owner says otherwise.
+
 ## Access and property scope (Round 4)
 
 Who may see what, beyond "do they hold the permission". Read this before adding a list, a report or a
