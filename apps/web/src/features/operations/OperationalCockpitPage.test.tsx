@@ -29,7 +29,7 @@ import { OperationalCockpitPage } from './OperationalCockpitPage';
 describe('OperationalCockpitPage', () => {
   it('renders occupancy KPIs, YoY deltas, trend chart and per-property table', () => {
     render(<OperationalCockpitPage />);
-    expect(screen.getByRole('heading', { name: 'Operational Cockpit' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Trends' })).toBeInTheDocument();
     // "Occupancy" is both a KPI label and a table header — that's expected.
     expect(screen.getAllByText('Occupancy').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('RevPAR')).toBeInTheDocument();

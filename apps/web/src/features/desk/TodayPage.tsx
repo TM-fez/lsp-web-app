@@ -6,6 +6,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useAuthStore } from '@/store/auth';
 import { todayISO } from '@/lib/utils/date';
+import { ActivityFeed } from '@/features/cockpit/ActivityFeed';
 import { CheckOutButton } from '@/features/cockpit/CheckOutButton';
 import { useCheckIn, useCockpitBoard, useHousekeepingTransition } from '@/features/cockpit/hooks';
 import { housekeepingTone, taskActionLabel } from '@/features/cockpit/status';
@@ -135,7 +136,7 @@ export function TodayPage() {
                     <CheckOutButton
                       occupancyId={c.occupancy_id}
                       guestName={c.guest_name}
-                      onTakePayment={() => openBooking(c.reservation_id)}
+                      onTakePayment={() => openBooking(c.reservation_id, 'pay')}
                     />
                   ) : undefined
                 }
@@ -262,6 +263,8 @@ export function TodayPage() {
               </button>
             ))}
           </Section>
+
+          {hasPerm('activity.read') && <ActivityFeed />}
         </aside>
       </div>
     </div>

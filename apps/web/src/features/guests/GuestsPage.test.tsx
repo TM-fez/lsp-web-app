@@ -41,25 +41,40 @@ vi.mock('@/features/marketing/SegmentMembers', () => ({
   SegmentMembers: ({ label }: { label: string }) => <div>segment list: {label}</div>,
 }));
 
+import { DeskPanelsContext } from '@/features/desk/panels';
 import { GuestsPage } from './GuestsPage';
+
+const openGuest = vi.fn();
+const renderPage = () =>
+  render(
+    <DeskPanelsContext.Provider value={{ openGuest, openBooking: vi.fn(), openUnit: vi.fn(), newBooking: vi.fn() }}>
+      <GuestsPage />
+    </DeskPanelsContext.Provider>,
+  );
 
 describe('GuestsPage', () => {
   it('shows carried-over stay history, pluralised, and only where there is any', () => {
-    render(<GuestsPage />);
+    renderPage();
     expect(screen.getByText('31 previous stays')).toBeInTheDocument();
     expect(screen.getByText('1 previous stay')).toBeInTheDocument();
     // A guest who originated in LSP has no migrated history and gets no badge.
     expect(screen.queryByText('0 previous stays')).not.toBeInTheDocument();
   });
 
+  it('opens the guest’s card — their stays, and “book a stay” — when tapped', async () => {
+    renderPage();
+    await userEvent.click(screen.getByText('Once Only'));
+    expect(openGuest).toHaveBeenCalledWith('2');
+  });
+
   it('offers ranking by stay history, which the server does across the whole directory', () => {
-    render(<GuestsPage />);
+    renderPage();
     expect(screen.getByRole('option', { name: 'Most previous stays' })).toBeInTheDocument();
   });
 
   it('offers the rest of the directory instead of stopping at the first page', async () => {
     const user = userEvent.setup();
-    render(<GuestsPage />);
+    renderPage();
     // The old copy told you to refine your search; there was no way to reach guest 101.
     expect(screen.getByText('Showing 3 of 1,341')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Load more guests/ }));
@@ -68,7 +83,7 @@ describe('GuestsPage', () => {
 
   it('swaps in the segment list when a segment is picked', async () => {
     const user = userEvent.setup();
-    render(<GuestsPage />);
+    renderPage();
     expect(screen.getByText('Shinichiro Wada')).toBeInTheDocument();
 
     await user.selectOptions(screen.getByDisplayValue('Every guest'), 'vip');

@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BedDouble, CalendarDays, LayoutGrid, LogOut, Sun, Users } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { useActivePropertyStore } from '@/store/activeProperty';
 import { logout as apiLogout } from '@/lib/api/auth';
@@ -11,21 +10,14 @@ import { LifestyleMark } from '@/components/brand/LifestyleMark';
 import { PropertySwitcher } from '@/components/layout/PropertySwitcher';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { RouteGuard } from '@/components/layout/RouteGuard';
-import { DESK_ITEMS, titleForPath } from '@/components/layout/nav';
+import { placesFor, titleForPath, whereIs, type Place } from '@/components/layout/nav';
 import { DeskPanelsProvider } from './DeskPanels';
 
-const ICONS: Record<string, LucideIcon> = {
-  '/desk': Sun,
-  '/desk/bookings': CalendarDays,
-  '/desk/units': BedDouble,
-  '/desk/guests': Users,
-};
-
 /**
- * (Desk) The frame around the Desk: four places — Today, Bookings, Units, Guests — instead of
- * twenty-four menu items in three workspaces. On a phone the four become a bar along the bottom,
- * where a thumb reaches them. Everything else (invoices, reports, payroll, setup) is one tap away
- * under "Full portal", unchanged, so nothing the business relies on is lost.
+ * The one frame around every signed-in screen: up to six places along the top (along the bottom
+ * on a phone, where a thumb reaches them), and the current place's tabs under them. It replaced
+ * the sidebar and its Operations / Finance / Admin switch — staff had to know which of three
+ * menus held a screen before they could look for it.
  */
 export function DeskShell() {
   const hasPerm = useAuthStore((s) => s.hasPerm);
@@ -34,7 +26,9 @@ export function DeskShell() {
   const clearActiveProperty = useActivePropertyStore((s) => s.clear);
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const items = DESK_ITEMS.filter((d) => hasPerm(d.perm));
+  const places = placesFor(hasPerm);
+  const here = whereIs(pathname);
+  const tabs = places.find((p) => p.id === here?.place.id)?.tabs ?? [];
 
   useEffect(() => {
     document.title = titleForPath(pathname);
@@ -55,82 +49,109 @@ export function DeskShell() {
     <DeskPanelsProvider>
       <div className="grain flex h-full flex-col bg-cream">
         <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-paper px-3 md:px-6">
-          <Link to="/desk" className="flex items-center gap-2" title="Today">
+          <Link to="/" className="flex shrink-0 items-center" title="Home">
             <LifestyleMark className="h-7 w-7" />
-            <span className="hidden font-display text-lg text-ink lg:inline">Desk</span>
           </Link>
-          <nav className="ml-2 hidden items-center gap-1 md:flex">
-            {items.map((d) => (
-              <DeskLink key={d.to} to={d.to} label={d.label} icon={ICONS[d.to]} />
+          <nav aria-label="Main" className="ml-2 hidden items-center gap-1 md:flex">
+            {places.map((p) => (
+              <PlaceLink key={p.id} place={p} active={p.id === here?.place.id} />
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-2">
             <PropertySwitcher />
             <NotificationBell />
+            {/* Everyone's own password lives here, whatever else their role can open. */}
             <Link
-              to="/"
-              className="hidden h-8 items-center gap-1.5 rounded-md border border-line-2 px-3 text-[12px] text-char hover:bg-cream-2 sm:inline-flex"
-              title="Invoices, reports, payroll, setup — everything else"
+              to="/settings"
+              title={`My account${user?.name ? ` — ${user.name}` : ''}`}
+              aria-label="My account"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest text-[11px] tracking-[0.06em] text-cream"
             >
-              <LayoutGrid className="h-3.5 w-3.5" /> Full portal
+              {initials(user?.name)}
             </Link>
-            <span className="hidden text-sm text-muted xl:inline">{user?.name}</span>
             <Button variant="ghost" size="icon" onClick={handleLogout} title="Log out">
               <LogOut className="h-4 w-4" />
             </Button>
           </div>
         </header>
 
+        {tabs.length > 1 && (
+          <nav
+            aria-label={here!.place.label}
+            className="flex shrink-0 gap-5 overflow-x-auto border-b border-line bg-paper px-4 md:px-8"
+          >
+            {tabs.map((t) => (
+              <NavLink
+                key={t.to}
+                to={t.to}
+                className={({ isActive }) =>
+                  cn(
+                    'whitespace-nowrap border-b-2 py-2.5 text-sm',
+                    isActive ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink',
+                  )
+                }
+              >
+                {t.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+
         <main className="min-h-0 flex-1 overflow-auto px-4 py-5 pb-24 md:px-8 md:py-7 md:pb-7">
-          <div className="mx-auto max-w-6xl">
+          <div className="mx-auto max-w-[84rem]">
             <RouteGuard>
               <Outlet />
             </RouteGuard>
           </div>
         </main>
 
-        {/* Phones: the four places along the bottom, plus the way back to the full portal. */}
-        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper md:hidden">
-          {items.map((d) => {
-            const Icon = ICONS[d.to];
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper md:hidden">
+          {places.map((p) => {
+            const Icon = p.icon;
+            const active = p.id === here?.place.id;
             return (
-              <NavLink
-                key={d.to}
-                to={d.to}
-                end
-                className={({ isActive }) =>
-                  cn('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px]', isActive ? 'text-forest' : 'text-muted')
-                }
+              <Link
+                key={p.id}
+                to={p.tabs[0]!.to}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px]',
+                  active ? 'text-forest' : 'text-muted',
+                )}
               >
                 <Icon className="h-5 w-5" />
-                {d.label}
-              </NavLink>
+                {p.label}
+              </Link>
             );
           })}
-          <Link to="/" className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] text-muted">
-            <LayoutGrid className="h-5 w-5" />
-            More
-          </Link>
         </nav>
       </div>
     </DeskPanelsProvider>
   );
 }
 
-function DeskLink({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
+function initials(name?: string): string {
+  return (name ?? '')
+    .split(' ')
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+function PlaceLink({ place, active }: { place: Place; active: boolean }) {
+  const Icon = place.icon;
   return (
-    <NavLink
-      to={to}
-      end
-      className={({ isActive }) =>
-        cn(
-          'inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm',
-          isActive ? 'bg-ink text-cream' : 'text-char hover:bg-cream-2',
-        )
-      }
+    <Link
+      to={place.tabs[0]!.to}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm lg:px-3',
+        active ? 'bg-ink text-cream' : 'text-char hover:bg-cream-2',
+      )}
     >
-      <Icon className="h-4 w-4" />
-      {label}
-    </NavLink>
+      <Icon className="hidden h-4 w-4 lg:block" />
+      {place.label}
+    </Link>
   );
 }

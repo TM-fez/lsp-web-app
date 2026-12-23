@@ -1,14 +1,16 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { CalendarPlus, CalendarX, LayoutList, RotateCw, Rows3, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { CalendarPlus, CalendarX, RotateCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useAuthStore } from '@/store/auth';
 import { cn } from '@/lib/utils/cn';
-import { CalendarPage } from '@/features/calendar/CalendarPage';
-import type { ReservationStatus } from '@/types';
+import { Pager } from '@/components/ui/pager';
+import { Select } from '@/components/ui/select';
+import { SOURCES, sourceLabel } from '@/features/reservations/util';
+import type { ReservationSource, ReservationStatus } from '@/types';
 import { useLiveBookings } from './hooks';
 import { useDeskPanels } from './panels';
 import { BookingRow } from './BookingRow';
@@ -20,64 +22,44 @@ const FILTERS: { key: ReservationStatus | 'ALL'; label: string }[] = [
   { key: 'CHECKED_IN', label: 'Staying now' },
   { key: 'CHECKED_OUT', label: 'Left' },
   { key: 'CANCELLED', label: 'Cancelled' },
+  { key: 'NO_SHOW', label: 'Didn’t arrive' },
+  { key: 'BLOCKED', label: 'Booking.com, no guest yet' },
   { key: 'ALL', label: 'All' },
 ];
 
 /**
- * (Desk) Bookings — one screen, two ways to look: a list to find a booking by name, and the
- * board to see the weeks ahead. The classic portal kept these as two menu items, so staff had to
- * know which screen held the thing they wanted before they could look for it.
+ * Bookings — find any stay by guest or unit. The Calendar and Leads are its other two tabs.
+ * `/bookings/<id>` (where notifications point) opens that booking over the list.
  */
 export function BookingsPage() {
   const hasPerm = useAuthStore((s) => s.hasPerm);
-  const { newBooking } = useDeskPanels();
-  const [params, setParams] = useSearchParams();
-  const view = params.get('view') === 'board' ? 'board' : 'list';
-  const setView = (v: 'list' | 'board') => setParams(v === 'board' ? { view: 'board' } : {}, { replace: true });
+  const { newBooking, openBooking } = useDeskPanels();
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  // The id leaves the address once the booking is open, so closing it and refreshing the page
+  // doesn't open it again.
+  useEffect(() => {
+    if (!id) return;
+    openBooking(id);
+    navigate('/bookings', { replace: true });
+  }, [id, openBooking, navigate]);
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl text-ink">Bookings</h1>
-          <p className="text-sm text-slate-500">Find any stay by guest or unit, or see the weeks ahead on the board.</p>
+          <p className="text-sm text-slate-500">Find any stay by guest or unit. The Calendar tab shows the weeks ahead.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-md border border-line-2 bg-paper p-0.5">
-            <ViewTab active={view === 'list'} onClick={() => setView('list')}>
-              <LayoutList className="h-4 w-4" /> List
-            </ViewTab>
-            <ViewTab active={view === 'board'} onClick={() => setView('board')}>
-              <Rows3 className="h-4 w-4" /> Board
-            </ViewTab>
-          </div>
-          {view === 'list' && hasPerm('reservations.create') && (
-            <Button variant="primary" onClick={() => newBooking()}>
-              <CalendarPlus className="h-4 w-4" /> New booking
-            </Button>
-          )}
-        </div>
+        {hasPerm('reservations.create') && (
+          <Button variant="primary" onClick={() => newBooking()}>
+            <CalendarPlus className="h-4 w-4" /> New booking
+          </Button>
+        )}
       </header>
-
-      {/* The board is the classic calendar as it is — drag to move, tap to open — so nothing
-          staff already know how to do there changes. */}
-      {view === 'board' ? <CalendarPage /> : <BookingList />}
+      <BookingList />
     </div>
-  );
-}
-
-function ViewTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm',
-        active ? 'bg-ink text-cream' : 'text-char hover:bg-cream-2',
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -85,11 +67,17 @@ function BookingList() {
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 300);
   const [status, setStatus] = useState<ReservationStatus | 'ALL'>('PENDING');
+  const [source, setSource] = useState<ReservationSource | 'ALL'>('ALL');
+  const [page, setPage] = useState(1);
+  // A new search or filter starts from page 1.
+  useEffect(() => setPage(1), [term, status, source]);
   const query = useLiveBookings({
     search: term || undefined,
     // A name search looks across every status — "where is Mr Kgosi's booking?" shouldn't
     // depend on guessing whether it was confirmed yet.
     status: term || status === 'ALL' ? undefined : status,
+    source: source === 'ALL' ? undefined : source,
+    page,
   });
   const rows = query.data?.data ?? [];
 
@@ -122,6 +110,19 @@ function BookingList() {
             ))}
           </div>
         )}
+        <Select
+          aria-label="Where the booking came from"
+          value={source}
+          onChange={(e) => setSource(e.target.value as ReservationSource | 'ALL')}
+          className="max-w-[11rem]"
+        >
+          <option value="ALL">From anywhere</option>
+          {SOURCES.map((s) => (
+            <option key={s} value={s}>
+              {sourceLabel(s)}
+            </option>
+          ))}
+        </Select>
       </div>
 
       {query.isLoading ? (
@@ -155,11 +156,7 @@ function BookingList() {
           ))}
         </div>
       )}
-      {(query.data?.total ?? 0) > rows.length && (
-        <p className="text-[12px] text-muted">
-          Showing the first {rows.length} of {query.data!.total}. Search by name or unit to find an older booking.
-        </p>
-      )}
+      {query.data && <Pager page={page} limit={query.data.limit} total={query.data.total} onPage={setPage} />}
     </div>
   );
 }

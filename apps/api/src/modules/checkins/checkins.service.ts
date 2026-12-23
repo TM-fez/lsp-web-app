@@ -103,7 +103,7 @@ export class CheckinsService {
     // Readiness gate: a vacated-but-not-yet-cleaned unit cannot take a guest.
     if (room.housekeeping_status !== 'READY') {
       throw AppError.conflict(
-        `Room is not ready for check-in (housekeeping status: ${room.housekeeping_status})`
+        'This unit isn’t ready yet — housekeeping hasn’t finished with it. Mark it ready first, or move the guest to a clean unit.'
       );
     }
 

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Wrench, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useAuthStore } from '@/store/auth';
 import { useRooms } from '@/features/rooms/hooks';
-import { useWorkOrders, useStartWorkOrder, useCompleteWorkOrder, useApproveWorkOrder } from './hooks';
+import { useWorkOrder, useWorkOrders, useStartWorkOrder, useCompleteWorkOrder, useApproveWorkOrder } from './hooks';
 import { MaintenanceFormDrawer } from './MaintenanceFormDrawer';
 import {
   FILTER_STATUSES,
@@ -20,6 +21,7 @@ import {
   actionLabel,
   fmtDate,
 } from './util';
+import { toast } from '@/store/toast';
 import type { WorkOrder, MaintenanceStatus } from '@/types';
 
 export function MaintenancePage() {
@@ -35,6 +37,22 @@ export function MaintenancePage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | MaintenanceStatus>('ALL');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<WorkOrder | null>(null);
+
+  // `/maintenance/<id>` is where repair notifications point: open that one over the list, then
+  // drop the id so closing it stays closed.
+  const { id: linkedId } = useParams();
+  const navigate = useNavigate();
+  const linked = useWorkOrder(linkedId);
+  useEffect(() => {
+    if (!linkedId || (!linked.data && !linked.isError)) return;
+    if (linked.data) {
+      setEditing(linked.data);
+      setDrawerOpen(true);
+    } else {
+      toast.error('That repair didn’t open — it may have been removed.');
+    }
+    navigate('/maintenance/all', { replace: true });
+  }, [linkedId, linked.data, linked.isError, navigate]);
 
   const { data: rooms } = useRooms();
   const roomLabel = useMemo(() => {
@@ -59,7 +77,7 @@ export function MaintenancePage() {
   const q = search.trim().toLowerCase();
   const shown = q
     ? orders.filter(
-        (o) => o.title.toLowerCase().includes(q) || roomLabel(o.room_id).toLowerCase().includes(q),
+        (o) => o.title.toLowerCase().includes(q) || (o.room_code ?? roomLabel(o.room_id)).toLowerCase().includes(q),
       )
     : orders;
   const hasQuery = q !== '' || statusFilter !== 'ALL';
@@ -184,7 +202,7 @@ export function MaintenancePage() {
                           <div className="max-w-md truncate text-xs text-muted">{order.description}</div>
                         )}
                       </td>
-                      <td className="tabnum px-4 py-3.5 text-ink">{roomLabel(order.room_id)}</td>
+                      <td className="tabnum px-4 py-3.5 text-ink">{order.room_code ?? roomLabel(order.room_id)}</td>
                       <td className="px-4 py-3.5 text-muted">
                         {order.assigned_to_name ?? <span className="text-faint">Unassigned</span>}
                       </td>

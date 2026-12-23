@@ -33,7 +33,7 @@ import { FinanceCockpitPage } from './FinanceCockpitPage';
 describe('FinanceCockpitPage', () => {
   it('renders the receivables summary, ageing and tables', () => {
     render(<FinanceCockpitPage />);
-    expect(screen.getByRole('heading', { name: 'Financial Cockpit' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Money overview' })).toBeInTheDocument();
     expect(screen.getByText('Total outstanding')).toBeInTheDocument();
     expect(screen.getByText('Refunds payable')).toBeInTheDocument();
     expect(screen.getByText('Ageing')).toBeInTheDocument();

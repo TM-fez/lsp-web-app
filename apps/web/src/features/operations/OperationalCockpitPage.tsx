@@ -109,7 +109,7 @@ export function OperationalCockpitPage() {
           <div className="mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.28em] text-muted">
             <span className="h-px w-10 bg-ink" /> Operations · Gaborone
           </div>
-          <h1 className="font-display text-4xl text-ink sm:text-5xl">Operational Cockpit</h1>
+          <h1 className="font-display text-4xl text-ink sm:text-5xl">Trends</h1>
           <p className="mt-2 text-sm text-muted">
             Occupancy and demand trends, versus the same months last year.
           </p>

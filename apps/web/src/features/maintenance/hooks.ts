@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   listWorkOrders,
+  getWorkOrder,
   createWorkOrder,
   updateWorkOrder,
   startWorkOrder,
@@ -33,6 +34,16 @@ export function useWorkOrders(params: WorkOrderListParams) {
     queryKey: [...MAINTENANCE_KEY, params],
     queryFn: () => listWorkOrders(params),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** One work order, for a notification that links straight to it. */
+export function useWorkOrder(id: string | undefined) {
+  return useQuery<WorkOrder>({
+    queryKey: [...MAINTENANCE_KEY, 'one', id],
+    queryFn: () => getWorkOrder(id!),
+    enabled: !!id,
+    retry: false,
   });
 }
 

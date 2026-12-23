@@ -48,6 +48,8 @@ export class MaintenanceRepository {
         'assignee.name as assigned_to_name',
         'completer.name as completed_by_name',
         'approver.name as approved_by_name',
+        // A contractor may not list units, so the job itself has to say which door to go to.
+        'room.code as room_code',
         'room.ownership as room_ownership',
         'room.landlord_name',
         'room.landlord_phone',

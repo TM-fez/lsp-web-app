@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { CreditCard, AlertTriangle } from 'lucide-react';
+import { useAuthStore } from '@/store/auth';
+import { DeskPanelsContext } from '@/features/desk/panels';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
@@ -202,6 +204,8 @@ export function PaymentsPage() {
 /** The attempt-by-attempt story, and the error text the API has always recorded. */
 function PaymentDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const { data, isLoading, isError } = usePayment(id);
+  const hasPerm = useAuthStore((s) => s.hasPerm);
+  const desk = useContext(DeskPanelsContext);
 
   return (
     <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
@@ -270,9 +274,17 @@ function PaymentDetailDrawer({ id, onClose }: { id: string | null; onClose: () =
               )}
             </div>
 
-            {/* No "open the booking" link: ReservationsPage keeps its search in local
-                state and does not read a query param, so the button would land on an
-                unfiltered list. The guest and unit are in the header instead. */}
+            {desk && data.reservation_id && hasPerm('reservations.read') && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  onClose();
+                  desk.openBooking(data.reservation_id!);
+                }}
+              >
+                Open the booking
+              </Button>
+            )}
           </div>
         )}
       </DialogContent>

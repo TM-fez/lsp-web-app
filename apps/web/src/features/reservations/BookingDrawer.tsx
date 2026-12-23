@@ -322,12 +322,12 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
             <Badge tone={statusTone[reservation.status]}>{statusLabel(reservation.status)}</Badge>
             <span className="text-xs text-muted">{sourceLabel(reservation.source)}</span>
             {desk && reservation.status !== 'BLOCKED' && hasPerm('crm.contacts.read') && (
-              <button type="button" className="text-xs text-forest underline" onClick={() => desk.openGuest(reservation.contact_id)}>
+              <button type="button" className="text-xs text-forest underline" onClick={() => { onOpenChange(false); desk.openGuest(reservation.contact_id); }}>
                 Call or message guest
               </button>
             )}
             {desk && hasPerm('cockpit.read') && (
-              <button type="button" className="text-xs text-forest underline" onClick={() => desk.openUnit(reservation.room_id)}>
+              <button type="button" className="text-xs text-forest underline" onClick={() => { onOpenChange(false); desk.openUnit(reservation.room_id); }}>
                 See unit
               </button>
             )}

@@ -129,7 +129,7 @@ export function GuestPanel({ id, onClose }: Props) {
             )}
           </>
         )}
-        {g && <GuestFormDrawer open={editing} onOpenChange={setEditing} guest={g} />}
+        {g && <GuestFormDrawer open={editing} onOpenChange={setEditing} guest={g} canDelete={hasPerm('crm.contacts.delete')} />}
       </DialogContent>
     </Dialog>
   );

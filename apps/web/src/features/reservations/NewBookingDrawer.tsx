@@ -75,7 +75,12 @@ export function NewBookingDrawer({ open, onOpenChange, initial }: Props) {
 
   const datesOk = !!checkIn && !!checkOut && checkIn < checkOut && checkIn >= todayISO();
   const free = useFreeUnits({ check_in_date: checkIn, check_out_date: checkOut }, open && datesOk);
-  const units = datesOk ? (free.data?.units ?? []) : [];
+  // Someone arriving today needs a unit they can walk into: the clean ones come first.
+  const units = datesOk
+    ? [...(free.data?.units ?? [])].sort((a, b) =>
+        checkIn === todayISO() ? Number(a.housekeeping_status !== 'READY') - Number(b.housekeeping_status !== 'READY') : 0,
+      )
+    : [];
   const unit = units.find((u) => u.id === roomId) ?? null;
   const askedFor = !!roomId && !!free.data && datesOk && !unit;
   const nights = free.data?.nights ?? 0;

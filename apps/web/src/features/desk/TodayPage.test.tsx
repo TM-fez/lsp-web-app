@@ -17,6 +17,7 @@ vi.mock('@/features/cockpit/hooks', () => ({
   useCheckOutPreview: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useHousekeepingTransition: () => ({ mutate: clean, isPending: false }),
 }));
+vi.mock('@/features/cockpit/ActivityFeed', () => ({ ActivityFeed: () => null }));
 vi.mock('./hooks', () => ({
   useLiveBookings: () => ({ data: { data: [], total: 0 }, isLoading: false }),
 }));

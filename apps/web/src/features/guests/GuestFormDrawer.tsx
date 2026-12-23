@@ -89,7 +89,10 @@ export function GuestFormDrawer({ open, onOpenChange, guest, canDelete, onAdded 
       if (guest) {
         await update.mutateAsync({ id: guest.id, input: payload });
       } else {
-        onAdded?.(await create.mutateAsync({ input: payload, idempotencyKey: idempotencyKey.current }));
+        // Saved first, on its own line: inside `onAdded?.( … )` the save would be skipped
+        // whenever nobody passed onAdded.
+        const added = await create.mutateAsync({ input: payload, idempotencyKey: idempotencyKey.current });
+        onAdded?.(added);
       }
       onOpenChange(false);
     } catch (e) {

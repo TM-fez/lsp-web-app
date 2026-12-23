@@ -178,7 +178,7 @@ export function MaintenanceFormDrawer({ open, onOpenChange, order, rooms, canUpd
           <div className="flex flex-col gap-3 text-sm">
             <div className="flex items-center gap-2">
               <Badge tone={statusTone[order.status]}>{statusLabel[order.status]}</Badge>
-              <span className="text-slate-500">Unit {unitLabel(order.room_id)}</span>
+              <span className="text-slate-500">Unit {rooms.length === 0 && order.room_code ? order.room_code : unitLabel(order.room_id)}</span>
             </div>
             {order.description && <p className="whitespace-pre-line text-slate-600">{order.description}</p>}
             <dl className="grid grid-cols-2 gap-2 text-xs text-slate-500">

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { BookingSection } from '@/features/reservations/BookingDrawer';
 
 /** Where a new booking starts from: a unit, a guest, or nothing at all. */
 export interface NewBookingStart {
@@ -15,7 +16,8 @@ export interface NewBookingStart {
  * That "go to another screen and look it up" step is what made the classic portal feel forced.
  */
 export interface DeskPanels {
-  openBooking: (id: string) => void;
+  /** `section` opens the booking on one job — check-out's "take payment" lands on the payment form. */
+  openBooking: (id: string, section?: BookingSection) => void;
   openGuest: (id: string) => void;
   openUnit: (roomId: string) => void;
   newBooking: (start?: NewBookingStart) => void;

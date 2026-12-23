@@ -70,7 +70,7 @@ export function FinanceCockpitPage() {
           <div className="mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.28em] text-muted">
             <span className="h-px w-10 bg-ink" /> Finance · Gaborone
           </div>
-          <h1 className="font-display text-4xl text-ink sm:text-5xl">Financial Cockpit</h1>
+          <h1 className="font-display text-4xl text-ink sm:text-5xl">Money overview</h1>
           <p className="mt-2 text-sm text-muted">Outstanding balances and receivables for the property you are working in.</p>
         </div>
       </header>

@@ -303,6 +303,8 @@ export interface WorkOrder {
   assigned_to_name?: string | null;
   completed_by_name?: string | null;
   approved_by_name?: string | null;
+  /** The unit's code, sent with the job: contractors can't read the units list. */
+  room_code?: string | null;
   // Unit owner attribution (LEFT-joined from the room): whose repair bill this is.
   room_ownership?: RoomOwnership | null;
   landlord_name?: string | null;
