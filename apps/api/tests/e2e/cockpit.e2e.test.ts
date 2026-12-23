@@ -222,12 +222,31 @@ describe('Operations Cockpit — end to end', () => {
     expect(room.body.status).toBe('OCCUPIED');
   });
 
-  it('checks the guest out — unit goes AVAILABLE + DIRTY and a turn is queued', async () => {
+  it('asks before checking out a guest who still owes money, and changes nothing yet', async () => {
+    const preview = await request(app)
+      .get(`/api/v1/checkins/${occupancyId}/checkout-preview`)
+      .set('Authorization', bearer())
+      .set('X-Property-Id', propertyId);
+    expect(preview.status).toBe(200);
+    expect(preview.body.outstanding).toBeGreaterThan(0);
+
     const res = await request(app)
       .post(`/api/v1/checkins/${occupancyId}/checkout`)
       .set('Authorization', bearer())
       .set('X-Property-Id', propertyId)
       .send({});
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('Checkout Question');
+    const room = await request(app).get(`/api/v1/rooms/${roomId}`).set('Authorization', bearer()).set('X-Property-Id', propertyId);
+    expect(room.body.status).toBe('OCCUPIED');
+  });
+
+  it('checks the guest out — unit goes AVAILABLE + DIRTY and a turn is queued', async () => {
+    const res = await request(app)
+      .post(`/api/v1/checkins/${occupancyId}/checkout`)
+      .set('Authorization', bearer())
+      .set('X-Property-Id', propertyId)
+      .send({ confirm_unpaid: true });
     expect(res.status).toBe(200);
 
     const room = await request(app).get(`/api/v1/rooms/${roomId}`).set('Authorization', bearer()).set('X-Property-Id', propertyId);

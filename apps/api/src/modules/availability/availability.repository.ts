@@ -1,5 +1,6 @@
 import { Kysely, sql } from 'kysely';
 import type { Database } from '../../db/types.js';
+import { STILL_IN_TONIGHT } from '../../core/availability/stillInTonight.js';
 import { repairWindowCovers, repairWindowOverlaps } from '../../core/availability/repairWindows.js';
 import type {
   DateRange,
@@ -29,7 +30,8 @@ import type {
  *    046). This is the same four-status set the `reservations_no_overlap` constraint
  *    whitelists, which is why search and the DB cannot disagree.
  *  - an active CHECKED_IN occupancy -> occupied, but ONLY for a range that includes
- *    today (defect D06, fixed 2026-09-07)
+ *    today (defect D06, fixed 2026-09-07), and never for a guest due out today — their unit
+ *    is sold tonight (`core/availability/stillInTonight.ts`, shared with checkAvailability)
  *
  * D06, and why the occupancy leg is bounded rather than deleted: it used to carry no
  * date predicate at all, so ANY unit with a guest in it tonight read as unavailable for
@@ -85,8 +87,8 @@ export class AvailabilityRepository {
       ) res ON res.room_id = r.id
       LEFT JOIN (
         SELECT room_id, count(*) AS cnt
-        FROM occupancy
-        WHERE deleted_at IS NULL AND status = 'CHECKED_IN'
+        FROM occupancy occ
+        WHERE ${STILL_IN_TONIGHT}
         GROUP BY room_id
       ) occ ON occ.room_id = r.id
         -- Only for a range that INCLUDES today. See the D06 note on the class.
@@ -134,8 +136,8 @@ export class AvailabilityRepository {
       ) res ON res.room_id = r.id
       LEFT JOIN (
         SELECT room_id, count(*) AS cnt
-        FROM occupancy
-        WHERE deleted_at IS NULL AND status = 'CHECKED_IN'
+        FROM occupancy occ
+        WHERE ${STILL_IN_TONIGHT}
         GROUP BY room_id
       ) occ ON occ.room_id = r.id
         -- Only for a range that INCLUDES today. See the D06 note on the class.
@@ -177,7 +179,7 @@ export class AvailabilityRepository {
       ) res ON true
       LEFT JOIN LATERAL (
         SELECT 1 AS id FROM occupancy occ
-        WHERE occ.room_id = r.id AND occ.deleted_at IS NULL AND occ.status = 'CHECKED_IN'
+        WHERE occ.room_id = r.id AND ${STILL_IN_TONIGHT}
           -- Today's column only (D06). The guest's SCHEDULED nights are already covered
           -- by the reservation leg above, now that CHECKED_IN is in its whitelist; what
           -- this adds is the overstay, and an overstay is only knowable as of today.

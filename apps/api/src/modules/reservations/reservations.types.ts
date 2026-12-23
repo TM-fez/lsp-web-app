@@ -277,6 +277,19 @@ export const MovePreviewQuerySchema = z.object({
 });
 export type MovePreviewQueryDTO = z.infer<typeof MovePreviewQuerySchema>;
 
+/** (Review 2026-12) The money side of a check-out — see ReservationsService.checkoutMoney. Thebe. */
+export interface CheckoutMoney {
+  currency: string;
+  /** Still owed as the booking stands. */
+  outstanding: number;
+  /** What the nights past the booking come to; null when there are none or they can't be billed. */
+  extra_amount: number | null;
+  /** What would be owed once those nights are billed. */
+  outstanding_with_extra: number | null;
+  /** Why the extra nights can't be billed (another booking is on them, no price…). */
+  extra_problem: string | null;
+}
+
 export interface MovePreview {
   /** False with a plain-English `reason` when the move would be refused. */
   allowed: boolean;

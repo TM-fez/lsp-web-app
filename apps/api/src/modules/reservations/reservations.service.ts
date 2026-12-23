@@ -32,6 +32,7 @@ import type {
   CalendarClosure,
   MovePreviewQueryDTO,
   MovePreview,
+  CheckoutMoney,
 } from './reservations.types.js';
 
 /**
@@ -833,6 +834,46 @@ export class ReservationsService {
   }
 
   /**
+   * (Review 2026-12) What checking this guest out on `day` would leave behind: nights stayed
+   * past the booking, what they come to, and what is still owed. Read-only. The extra nights are
+   * judged and priced by `previewMove` — the same checks and price rule as moving the leaving
+   * day in the drawer — so the amount shown is the amount `chargeExtraNights` then bills.
+   */
+  async checkoutMoney(id: string, day: string, dueDay: string): Promise<CheckoutMoney> {
+    const folio = await this.getFolio(id);
+    const base: CheckoutMoney = {
+      currency: folio.currency ?? 'BWP',
+      outstanding: folio.outstanding_amount,
+      extra_amount: null,
+      outstanding_with_extra: null,
+      extra_problem: null,
+    };
+    if (day <= dueDay) return base;
+    const existing = await this.repository.findById(id);
+    const propertyId = existing && (await this.repository.roomPropertyId(existing.room_id, { includeDeleted: true }));
+    if (!propertyId) return { ...base, extra_problem: 'This unit no longer belongs to a property.' };
+    const move = await this.previewMove(id, { check_out_date: day }, propertyId);
+    if (!move.allowed || move.new_total == null || move.current_total == null) {
+      return { ...base, extra_problem: move.reason ?? 'There is no active price for this unit type, so the extra nights can’t be priced.' };
+    }
+    return {
+      ...base,
+      extra_amount: move.new_total - move.current_total,
+      outstanding_with_extra: Math.max(0, move.new_total - move.paid_amount),
+    };
+  }
+
+  /**
+   * (Review 2026-12) Bill the nights a guest stayed past their booking, by moving the leaving day
+   * to the day they really left — the ordinary locked, re-priced edit, so the folio, the open
+   * invoice and the revenue ledger all follow. It has to happen BEFORE the check-out is written:
+   * a checked-out stay can no longer be moved (stayChangeProblem).
+   */
+  async chargeExtraNights(id: string, day: string, meta: ReservationRequestMeta): Promise<void> {
+    await this.modifyReservation(id, { check_out_date: new Date(`${day}T00:00:00Z`) } as UpdateReservationDTO, meta);
+  }
+
+  /**
    * (Round 12, N12-1) A guest checked in BEFORE their arrival day is in the unit tonight, so the
    * booking must say so. Check-in allows arriving a day early (late-night arrivals), but the
    * booking kept tomorrow's arrival — and every "is it free" reader, the overlap constraint and
@@ -928,6 +969,8 @@ export class ReservationsService {
           ? 'That unit isn’t free for those nights — another booking is in the way.'
           : blocker === 'REPAIR'
             ? 'That unit isn’t free for those nights — a repair is booked on it.'
+            : blocker === 'OVERSTAY'
+              ? 'That unit isn’t free tonight — the last guest is past their leaving day and hasn’t checked out yet.'
             : 'That unit isn’t free for those nights — it is closed (maintenance or out of service).'
       );
     }

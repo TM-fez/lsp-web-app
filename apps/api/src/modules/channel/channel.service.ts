@@ -24,17 +24,23 @@ export class ChannelService {
     const room = await this.repo.findRoomByIcalToken(token);
     if (!room) return { found: false, filename: '', ics: '' };
 
-    const stays = await this.repo.findExportableStays(room.id);
+    const [stays, closures] = await Promise.all([
+      this.repo.findExportableStays(room.id),
+      this.repo.findExportableClosures(room.id),
+    ]);
     const calName = `Lifestyle Apartments — ${room.code} availability`;
 
     const ics = buildCalendar({
       calName,
-      events: stays.map((s) => ({
-        uid: icalUid(s.id),
-        start: s.check_in_date,
-        endExclusive: s.check_out_date,
-        summary: BUSY_SUMMARY,
-      })),
+      events: [
+        ...stays.map((s) => ({
+          uid: icalUid(s.id),
+          start: s.check_in_date,
+          endExclusive: s.check_out_date,
+          summary: BUSY_SUMMARY,
+        })),
+        ...closures.map((c) => ({ uid: c.uid, start: c.start, endExclusive: c.end, summary: BUSY_SUMMARY })),
+      ],
     });
 
     return { found: true, filename: `${room.code}.ics`, ics };

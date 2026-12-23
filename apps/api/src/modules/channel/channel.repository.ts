@@ -1,8 +1,12 @@
 import { Kysely, sql } from 'kysely';
 import type { Database, RoomRow, ReservationRow } from '../../db/types.js';
 import { propertyToday } from '../../core/time.js';
+import { LIVE_SERIOUS_WINDOW } from '../../core/availability/repairWindows.js';
+import { occupiedTonight } from '../../core/availability/stillInTonight.js';
 import {
   EXPORTABLE_STATUSES,
+  OPEN_CLOSURE_DAYS,
+  icalClosureUid,
   NON_EXPORT_SOURCES,
   IMPORT_SOURCE,
   IMPORT_STATUS,
@@ -23,6 +27,13 @@ export interface ExportableStay {
   id: string;
   check_in_date: Date;
   check_out_date: Date;
+}
+
+/** Nights a unit can't be sold for a reason other than one of our bookings. */
+export interface ExportableClosure {
+  uid: string;
+  start: Date;
+  end: Date;
 }
 
 export interface ImportRoom {
@@ -90,6 +101,38 @@ export class ChannelRepository {
       .where(sql<boolean>`check_out_date >= ${propertyToday()}`)
       .orderBy('check_in_date')
       .execute();
+  }
+
+  /**
+   * (Review 2026-12) The nights this unit is off sale without a booking behind them. The feed
+   * published stays only, so a unit closed for repairs still read as free and Booking.com could
+   * sell it. These are the same things that make our own booking check say no
+   * (ReservationsRepository.whatBlocks + bare holds): a closed unit, a dated serious repair, a
+   * live booking-less hold, and a guest still in the unit past their leaving day (tonight only).
+   */
+  async findExportableClosures(roomId: string): Promise<ExportableClosure[]> {
+    const today = propertyToday();
+    const rows = await sql<{ kind: 'closed' | 'repair' | 'hold' | 'in-house'; id: string; start: Date; end: Date }>`
+      SELECT 'closed' AS kind, r.id, ${today} AS "start", ${today} + ${OPEN_CLOSURE_DAYS}::int AS "end"
+        FROM rooms r WHERE r.id = ${roomId}::uuid AND r.status IN ('MAINTENANCE', 'OUT_OF_SERVICE')
+      UNION ALL
+      SELECT 'repair', w.id, w.blocks_from, w.blocks_to
+        FROM maintenance_work_orders w
+       WHERE w.room_id = ${roomId}::uuid AND ${LIVE_SERIOUS_WINDOW} AND w.blocks_to > ${today}
+      UNION ALL
+      SELECT 'hold', h.id, q.check_in_date, q.check_out_date
+        FROM holds h JOIN quotes q ON q.id = h.quote_id
+       WHERE h.room_id = ${roomId}::uuid AND h.status = 'HELD' AND h.deleted_at IS NULL
+         AND h.reservation_id IS NULL AND h.held_until > now() AND q.check_out_date > ${today}
+      UNION ALL
+      SELECT 'in-house', r.id, ${today}, ${today} + 1
+        FROM rooms r WHERE r.id = ${roomId}::uuid
+         AND ${occupiedTonight(sql`r.id`, today, sql`${today} + 1`)}
+         AND NOT EXISTS (SELECT 1 FROM reservations res
+                          WHERE res.room_id = r.id AND res.deleted_at IS NULL AND res.status = 'CHECKED_IN'
+                            AND res.check_in_date <= ${today} AND res.check_out_date > ${today})
+      ORDER BY 3, 2`.execute(this.db);
+    return rows.rows.map((r) => ({ uid: icalClosureUid(r.kind, r.id), start: r.start, end: r.end }));
   }
 
   // ── Import side (Booking.com → LSP) ────────────────────────────────────────────

@@ -39,6 +39,7 @@ export function createCheckinsRouter(dbInstance = db): Router {
 
   router.post('/', authorize('checkins.create'), requireActiveProperty, reservationRefInProperty, validateBody(CreateCheckInSchema), controller.checkIn);
 
+  router.get('/:id/checkout-preview', authorize('checkins.update'), requireActiveProperty, inProperty, controller.previewCheckOut);
   router.post('/:id/checkout', authorize('checkins.update'), requireActiveProperty, inProperty, validateBody(CheckOutSchema), controller.checkOut);
 
   return router;

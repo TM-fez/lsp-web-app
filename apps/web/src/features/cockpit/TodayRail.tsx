@@ -5,7 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { reservationTone } from './status';
 import { sourceLabel } from '@/features/reservations/util';
 import { calendarDay, shortDay } from '@/lib/utils/date';
-import { useCheckIn, useCheckOut } from './hooks';
+import { CheckOutButton } from './CheckOutButton';
+import { useCheckIn } from './hooks';
 
 // Origins worth flagging on the rail: front desk should instantly see an OTA or
 // website guest (different arrival workflow — claim/verify, deposit already paid…).
@@ -81,7 +82,6 @@ export function TodayRail({
   today: string;
 }) {
   const checkInM = useCheckIn();
-  const checkOutM = useCheckOut();
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
@@ -124,14 +124,7 @@ export function TodayRail({
             late={daysBetween(calendarDay(c.check_out_date), today)}
             action={
               c.occupancy_id ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={checkOutM.isPending}
-                  onClick={() => checkOutM.mutate(c.occupancy_id!)}
-                >
-                  Check out
-                </Button>
+                <CheckOutButton occupancyId={c.occupancy_id} guestName={c.guest_name} />
               ) : null
             }
           />

@@ -6,7 +6,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useAuthStore } from '@/store/auth';
 import { todayISO } from '@/lib/utils/date';
-import { useCheckIn, useCheckOut, useCockpitBoard, useHousekeepingTransition } from '@/features/cockpit/hooks';
+import { CheckOutButton } from '@/features/cockpit/CheckOutButton';
+import { useCheckIn, useCockpitBoard, useHousekeepingTransition } from '@/features/cockpit/hooks';
 import { housekeepingTone, taskActionLabel } from '@/features/cockpit/status';
 import { summarize } from '@/features/cockpit/board';
 import type { HousekeepingAction } from '@/lib/api/housekeeping';
@@ -56,11 +57,10 @@ function lateNote(days: number, what: string): string | undefined {
 export function TodayPage() {
   const user = useAuthStore((s) => s.user);
   const hasPerm = useAuthStore((s) => s.hasPerm);
-  const { newBooking, openUnit } = useDeskPanels();
+  const { newBooking, openBooking, openUnit } = useDeskPanels();
   const board = useCockpitBoard();
   const website = useLiveBookings({ status: 'PENDING', source: 'WEBSITE' }, hasPerm('reservations.read'));
   const checkIn = useCheckIn();
-  const checkOut = useCheckOut();
   const clean = useHousekeepingTransition();
 
   if (board.isLoading) {
@@ -91,7 +91,7 @@ export function TodayPage() {
   const waiting = website.data?.data ?? [];
   const offSale = data.units.filter((u) => u.status === 'MAINTENANCE' || u.status === 'OUT_OF_SERVICE');
   const canCheckIn = hasPerm('checkins.create');
-  const canCheckOut = hasPerm('checkins.update') || hasPerm('checkins.create');
+  const canCheckOut = hasPerm('checkins.update');
   const canClean = hasPerm('housekeeping.update');
   const toDo = data.departures.length + data.housekeeping_queue.length + data.arrivals.length + waiting.length;
 
@@ -132,14 +132,11 @@ export function TodayPage() {
                 note={lateNote(daysBetween(c.check_out_date, today), 'Was due to leave')}
                 action={
                   c.occupancy_id && canCheckOut ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={checkOut.isPending}
-                      onClick={() => checkOut.mutate(c.occupancy_id!)}
-                    >
-                      Check out
-                    </Button>
+                    <CheckOutButton
+                      occupancyId={c.occupancy_id}
+                      guestName={c.guest_name}
+                      onTakePayment={() => openBooking(c.reservation_id)}
+                    />
                   ) : undefined
                 }
               />

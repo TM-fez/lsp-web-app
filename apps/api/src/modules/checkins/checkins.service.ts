@@ -1,8 +1,10 @@
 import { todayInPropertyTZ } from '../../core/time.js';
 import { CheckinsRepository } from './checkins.repository.js';
 import { AppError } from '../../core/errors/AppError.js';
+import { describeThebe } from '../../core/money/folio.js';
 import { logger } from '../../core/logger.js';
 import type { OccupancyRow } from '../../db/types.js';
+import type { CheckoutMoney } from '../reservations/reservations.types.js';
 import type {
   OccupancyFilters,
   OccupancyPaginationOptions,
@@ -10,6 +12,7 @@ import type {
   OccupancyRequestMeta,
   CreateCheckInDTO,
   CheckOutDTO,
+  CheckoutPreview,
 } from './checkins.types.js';
 
 /** The one thing check-in/out needs from the money side — see ReservationsService.ensureReceivable. */
@@ -17,6 +20,9 @@ export interface ReceivableEnsurer {
   ensureReceivable(reservationId: string, meta: OccupancyRequestMeta): Promise<void>;
   /** (N12-1) Bring the booking's arrival forward to the day the guest really arrived. */
   moveArrivalForEarlyCheckIn?(reservationId: string, arrivalDay: string, meta: OccupancyRequestMeta): Promise<void>;
+  /** (Review 2026-12) What is owed at check-out, and billing nights stayed past the booking. */
+  checkoutMoney?(reservationId: string, day: string, dueDay: string): Promise<CheckoutMoney>;
+  chargeExtraNights?(reservationId: string, day: string, meta: OccupancyRequestMeta): Promise<void>;
 }
 
 export class CheckinsService {
@@ -155,6 +161,71 @@ export class CheckinsService {
     return occupancy;
   }
 
+  /** (Review 2026-12) What the desk should know before pressing Check out. Read-only. */
+  async previewCheckOut(occupancyId: string, at: Date = new Date()): Promise<CheckoutPreview> {
+    const occupancy = await this.getOccupancyById(occupancyId);
+    if (occupancy.status === 'CHECKED_OUT') {
+      throw AppError.conflict('Occupancy has already been checked out');
+    }
+    const preview = await this.checkoutFacts(occupancy.reservation_id, todayInPropertyTZ(at));
+    if (!preview) throw AppError.notFound('The booking for this stay no longer exists.');
+    return preview;
+  }
+
+  private async checkoutFacts(reservationId: string, day: string): Promise<CheckoutPreview | null> {
+    const reservation = await this.repository.findReservation(reservationId);
+    if (!reservation || !this.receivables?.checkoutMoney) return null;
+    const due = reservation.check_out_day;
+    const money = await this.receivables.checkoutMoney(reservationId, day, due);
+    return {
+      due_day: due,
+      checkout_day: day,
+      nights_over: Math.max(0, daysBetween(due, day)),
+      nights_unused: Math.max(0, daysBetween(day, due)),
+      ...money,
+    };
+  }
+
+  /**
+   * (Review 2026-12) Check-out used to be silent about money: a guest who owed P3,420 and had
+   * stayed an extra night was checked out with one tap, the night was never billed, and it could
+   * not be put right afterwards (a finished stay can't be moved). Now, like closing a booked unit
+   * or a full refund, it is a QUESTION — a 409 the desk answers, never a refusal: a guest may
+   * leave owing money (invariant 3), and staff may let extra nights go. Both answers are audited.
+   */
+  private async askBeforeCheckOut(
+    occupancy: OccupancyRow,
+    dto: CheckOutDTO,
+    day: string,
+    meta: OccupancyRequestMeta
+  ): Promise<Record<string, unknown> | undefined> {
+    const facts = await this.checkoutFacts(occupancy.reservation_id, day);
+    if (!facts) return undefined;
+    const ask = (message: string) => new AppError(409, 'Checkout Question', message);
+    const over = facts.nights_over;
+
+    if (over > 0 && !dto.extra_nights) {
+      throw ask(
+        `This guest was due to leave on ${facts.due_day} and stayed ${over} more night${over === 1 ? '' : 's'}. Charge for ${over === 1 ? 'it' : 'them'}, or check out without charging?`
+      );
+    }
+    const charge = over > 0 && dto.extra_nights === 'CHARGE';
+    if (charge && facts.extra_problem) {
+      throw AppError.conflict(`The extra nights can’t be charged: ${facts.extra_problem}`);
+    }
+    const owes = charge ? facts.outstanding_with_extra ?? facts.outstanding : facts.outstanding;
+    if (owes > 0 && !dto.confirm_unpaid) {
+      throw ask(
+        `This guest still owes ${describeThebe(owes)}. Take the payment first, or check out and collect it later?`
+      );
+    }
+    if (charge) await this.receivables!.chargeExtraNights!(occupancy.reservation_id, day, meta);
+    return {
+      ...(over > 0 ? { extra_nights: over, extra_nights_answer: dto.extra_nights } : {}),
+      ...(owes > 0 ? { left_owing: owes } : {}),
+    };
+  }
+
   async checkOut(occupancyId: string, dto: CheckOutDTO, meta: OccupancyRequestMeta): Promise<OccupancyRow> {
     const occupancy = await this.getOccupancyById(occupancyId);
 
@@ -172,13 +243,16 @@ export class CheckinsService {
       throw AppError.badRequest('The check-out time can’t be in the future.');
     }
 
+    const answers = await this.askBeforeCheckOut(occupancy, dto, todayInPropertyTZ(checkedOutAt), meta);
+
     const updated = await this.repository.checkOut(
       occupancy.id,
       occupancy.reservation_id,
       occupancy.room_id,
       checkedOutAt,
       dto.notes,
-      meta
+      meta,
+      ...(answers ? [answers] : [])
     );
     if (!updated) {
       throw AppError.notFound(`Failed to check out occupancy with id ${occupancyId}`);
@@ -186,6 +260,11 @@ export class CheckinsService {
     await this.keepReceivable(occupancy.reservation_id, meta);
     return updated;
   }
+}
+
+/** Whole days from one YYYY-MM-DD to another (negative when `to` is earlier). */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
 /** YYYY-MM-DD shifted by whole days (calendar arithmetic, no timezone involved). */

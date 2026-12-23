@@ -9,6 +9,7 @@ import { inTransaction } from '../../core/db/transaction.js';
 import { reconcileReceivable } from '../invoices/invoices.receivable.js';
 import { HousekeepingRepository } from '../housekeeping/housekeeping.repository.js';
 import { repairWindowOverlaps, LIVE_SERIOUS_WINDOW } from '../../core/availability/repairWindows.js';
+import { occupiedTonight } from '../../core/availability/stillInTonight.js';
 import { assertNoCompetingHold } from '../holds/holds.conflicts.js';
 import { assertContactsVisible, type ContactViewer } from '../../core/scope/contactScope.js';
 import type { ReservationFilters, ReservationPaginationOptions, PaginatedReservationResult, ReservationRequestMeta, ReservationListRow, FolioInvoiceLine } from './reservations.types.js';
@@ -184,7 +185,7 @@ export class ReservationsRepository {
     checkIn: Date,
     checkOut: Date,
     excludeReservationId?: string
-  ): Promise<'CLOSED' | 'REPAIR' | 'BOOKING' | null> {
+  ): Promise<'CLOSED' | 'REPAIR' | 'BOOKING' | 'OVERSTAY' | null> {
     // Rooms are the source of truth: a room must exist, be active, and not be
     // blocked by status (MAINTENANCE / OUT_OF_SERVICE) to accept reservations.
     const room = await this.db
@@ -222,7 +223,14 @@ export class ReservationsRepository {
     }
 
     const { overlap_count } = await query.executeTakeFirstOrThrow();
-    return Number(overlap_count) === 0 ? null : 'BOOKING';
+    if (Number(overlap_count) > 0) return 'BOOKING';
+
+    // (Review 2026-12) A guest past their leaving day but still in the unit. Their booking's
+    // dates have run out, so the overlap check above cannot see them — and tonight was sold
+    // again, by staff and by the public page, on top of someone asleep in there.
+    const overstay = await sql<{ blocked: boolean }>`
+      SELECT ${occupiedTonight(sql`${roomId}::uuid`, checkIn, checkOut, excludeReservationId)} AS blocked`.execute(this.db);
+    return overstay.rows[0]?.blocked ? 'OVERSTAY' : null;
   }
 
   async findPaginated(

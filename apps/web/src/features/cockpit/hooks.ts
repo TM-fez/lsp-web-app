@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getBoard } from '@/lib/api/cockpit';
-import { checkIn, checkOut } from '@/lib/api/frontdesk';
+import { checkIn, checkOut, previewCheckOut, type CheckoutAnswers } from '@/lib/api/frontdesk';
 import { transition, type HousekeepingAction } from '@/lib/api/housekeeping';
 import { toast } from '@/store/toast';
 import type { CockpitBoard } from '@/types';
@@ -35,11 +35,23 @@ export function useCheckIn() {
 export function useCheckOut() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (occupancyId: string) => checkOut(occupancyId),
+    mutationFn: ({ occupancyId, answers }: { occupancyId: string; answers?: CheckoutAnswers }) =>
+      checkOut(occupancyId, answers),
     onSuccess: () => {
       toast.success('Guest checked out — unit queued for cleaning');
+      // Extra nights may just have been billed, so anything showing this booking’s money is stale.
+      qc.invalidateQueries({ queryKey: ['reservations'] });
+      qc.invalidateQueries({ queryKey: ['finance'] });
       qc.invalidateQueries({ queryKey: BOARD_KEY });
     },
+    onError: (e) => toast.error(errMessage(e)),
+  });
+}
+
+/** Asked at the moment Check out is pressed, so the figures are never a stale page’s. */
+export function useCheckOutPreview() {
+  return useMutation({
+    mutationFn: (occupancyId: string) => previewCheckOut(occupancyId),
     onError: (e) => toast.error(errMessage(e)),
   });
 }

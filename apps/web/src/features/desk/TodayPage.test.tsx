@@ -7,14 +7,14 @@ import type { CockpitBoard, CockpitGuestCard, CockpitUnit } from '@/types';
 import { DeskPanelsContext, type DeskPanels } from './panels';
 
 const checkIn = vi.fn();
-const checkOut = vi.fn();
 const clean = vi.fn();
 let board: CockpitBoard;
 
 vi.mock('@/features/cockpit/hooks', () => ({
   useCockpitBoard: () => ({ data: board, isLoading: false, isError: false, refetch: vi.fn() }),
   useCheckIn: () => ({ mutate: checkIn, isPending: false }),
-  useCheckOut: () => ({ mutate: checkOut, isPending: false }),
+  useCheckOut: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCheckOutPreview: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useHousekeepingTransition: () => ({ mutate: clean, isPending: false }),
 }));
 vi.mock('./hooks', () => ({

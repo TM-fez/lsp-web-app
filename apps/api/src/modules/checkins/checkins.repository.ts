@@ -162,7 +162,9 @@ export class CheckinsRepository {
     roomId: string,
     checkedOutAt: Date,
     notes: string | null | undefined,
-    meta: OccupancyRequestMeta
+    meta: OccupancyRequestMeta,
+    /** What the desk answered about extra nights / money still owed — kept on the audit row. */
+    answers: Record<string, unknown> = {}
   ): Promise<OccupancyRow | undefined> {
     return this.db.transaction().execute(async (trx) => {
       const occupancy = await trx
@@ -192,7 +194,7 @@ export class CheckinsRepository {
         .execute();
 
       await trx.insertInto('audit_logs').values([
-        { request_id: meta.requestId ?? null, user_id: meta.userId, action: 'UPDATE', entity: 'occupancy', entity_id: occupancy.id, diff: { status: 'CHECKED_OUT', checked_out_at: occupancy.checked_out_at }, ip_address: meta.ip ?? null },
+        { request_id: meta.requestId ?? null, user_id: meta.userId, action: 'UPDATE', entity: 'occupancy', entity_id: occupancy.id, diff: { status: 'CHECKED_OUT', checked_out_at: occupancy.checked_out_at, ...answers }, ip_address: meta.ip ?? null },
         { request_id: meta.requestId ?? null, user_id: meta.userId, action: 'UPDATE', entity: 'reservations', entity_id: reservationId, diff: { status: 'CHECKED_OUT' }, ip_address: meta.ip ?? null },
         { request_id: meta.requestId ?? null, user_id: meta.userId, action: 'UPDATE', entity: 'rooms', entity_id: roomId, diff: { status: 'AVAILABLE' }, ip_address: meta.ip ?? null },
       ]).execute();

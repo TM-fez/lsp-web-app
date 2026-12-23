@@ -4,7 +4,8 @@ import type { CockpitGuestCard } from '@/types';
 
 vi.mock('./hooks', () => ({
   useCheckIn: () => ({ mutate: vi.fn(), isPending: false }),
-  useCheckOut: () => ({ mutate: vi.fn(), isPending: false }),
+  useCheckOut: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCheckOutPreview: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 import { TodayRail } from './TodayRail';
