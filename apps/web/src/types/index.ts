@@ -253,6 +253,8 @@ export interface Reservation {
   room_name?: string | null;
   property_id?: string | null;
   property_name?: string | null;
+  /** The live check-in, on by-id reads only — what Check out needs. */
+  occupancy_id?: string | null;
 }
 
 export interface Lead {

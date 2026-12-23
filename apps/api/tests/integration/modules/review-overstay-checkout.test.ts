@@ -167,6 +167,33 @@ describe('closed units reach Booking.com', () => {
   });
 });
 
+describe('free units for a new booking', () => {
+  const free = async (from: number, to: number) => {
+    const r = await service.freeUnits({ check_in_date: day(from), check_out_date: day(to) }, propId);
+    return { ...r, codes: r.units.map((u) => u.code) };
+  };
+
+  it('offers what can be booked, with the price the booking will really have', async () => {
+    const room = await unit('K');
+    const { nights, units, codes } = await free(40, 43);
+    expect(nights).toBe(3);
+    expect(codes).toContain(`RV-K-${uniq}`);
+    const quoted = units.find((u) => u.id === room.id)!.total_amount;
+
+    const booked = await service.createReservation({ contact_id: guestId, room_id: room.id, check_in_date: new Date(day(40)), check_out_date: new Date(day(43)), source: 'WALK_IN' } as never, meta());
+    reservationIds.push(booked.id);
+    expect((await service.getFolio(booked.id)).total_amount).toBe(quoted);
+    expect((await free(42, 44)).codes).not.toContain(`RV-K-${uniq}`);
+    expect((await free(43, 44)).codes).toContain(`RV-K-${uniq}`); // same-day turnover
+  });
+
+  it('stays inside the property, and refuses a start in the past', async () => {
+    const elsewhere = await service.freeUnits({ check_in_date: day(40), check_out_date: day(41) }, randomUUID());
+    expect(elsewhere.units).toEqual([]);
+    await expect(free(-1, 1)).rejects.toMatchObject({ statusCode: 400 });
+  });
+});
+
 describe('checking out asks about nights and money', () => {
   it('asks about extra nights, then bills them on the booking', async () => {
     const room = await unit('G');

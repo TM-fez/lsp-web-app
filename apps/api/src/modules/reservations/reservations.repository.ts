@@ -1,3 +1,4 @@
+import { AvailabilityRepository } from '../availability/availability.repository.js';
 import { releaseReservationHolds } from '../holds/holds.release.js';
 import { Kysely, Transaction, sql } from 'kysely';
 import type { Database, ReservationRow, NewReservation, UpdateReservation } from '../../db/types.js';
@@ -80,6 +81,16 @@ export class ReservationsRepository {
         'properties.id as property_id',
         'properties.name as property_name',
       ])
+      .select((eb) =>
+        eb
+          .selectFrom('occupancy')
+          .select('occupancy.id')
+          .whereRef('occupancy.reservation_id', '=', 'reservations.id')
+          .where('occupancy.status', '=', 'CHECKED_IN')
+          .where('occupancy.deleted_at', 'is', null)
+          .limit(1)
+          .as('occupancy_id')
+      )
       .where('reservations.id', '=', id)
       .where('reservations.deleted_at', 'is', null)
       .executeTakeFirst();
@@ -771,6 +782,41 @@ export class ReservationsRepository {
    * on a unit, a repair window, a unit closed, a bare hold), so the board and a booking
    * attempt can never disagree.
    */
+  /**
+   * (Desk) The property's units a NEW booking could take for these nights. Availability's own
+   * search decides, minus units another guest's quote is holding — which POST /reservations
+   * refuses too — so everything offered here can really be booked.
+   */
+  async freeUnits(propertyId: string, from: string, to: string) {
+    const [signals, closures] = await Promise.all([
+      new AvailabilityRepository(this.db).findRoomSignals(
+        { checkIn: new Date(from), checkOut: new Date(to) },
+        { minCapacity: 0, propertyId },
+        { page: 1, limit: 1000 },
+        true
+      ),
+      this.calendarClosures(propertyId, from, to),
+    ]);
+    const held = new Set(closures.holds.map((h) => h.room_id));
+    const ids = signals.filter((s) => !held.has(s.id)).map((s) => s.id);
+    if (ids.length === 0) return [];
+    return this.db
+      .selectFrom('rooms')
+      .leftJoin('buildings', 'buildings.id', 'rooms.building_id')
+      .select([
+        'rooms.id',
+        'rooms.code',
+        'rooms.name',
+        'rooms.type',
+        'rooms.capacity',
+        'rooms.housekeeping_status',
+        'buildings.name as building_name',
+      ])
+      .where('rooms.id', 'in', ids)
+      .orderBy('rooms.code')
+      .execute();
+  }
+
   async calendarUnits(propertyId: string) {
     return this.db
       .selectFrom('rooms')

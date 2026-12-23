@@ -20,9 +20,11 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   guest?: Contact | null;
   canDelete?: boolean;
+  /** Called with the guest just added, so a booking being made can use them straight away. */
+  onAdded?: (guest: Contact) => void;
 }
 
-export function GuestFormDrawer({ open, onOpenChange, guest, canDelete }: Props) {
+export function GuestFormDrawer({ open, onOpenChange, guest, canDelete, onAdded }: Props) {
   const isEdit = !!guest;
   const create = useCreateGuest();
   const update = useUpdateGuest();
@@ -87,7 +89,7 @@ export function GuestFormDrawer({ open, onOpenChange, guest, canDelete }: Props)
       if (guest) {
         await update.mutateAsync({ id: guest.id, input: payload });
       } else {
-        await create.mutateAsync({ input: payload, idempotencyKey: idempotencyKey.current });
+        onAdded?.(await create.mutateAsync({ input: payload, idempotencyKey: idempotencyKey.current }));
       }
       onOpenChange(false);
     } catch (e) {

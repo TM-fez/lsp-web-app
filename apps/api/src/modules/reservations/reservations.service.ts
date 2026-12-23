@@ -28,6 +28,8 @@ import type {
   ReservationListRow,
   ReservationFolio,
   CalendarQueryDTO,
+  FreeUnits,
+  FreeUnitsQueryDTO,
   CalendarView,
   CalendarClosure,
   MovePreviewQueryDTO,
@@ -505,6 +507,45 @@ export class ReservationsService {
    * fact, from the same paid-to-date the folio uses — nothing about whether a unit is
    * free looks at it (invariant 7).
    */
+  /**
+   * (Desk) Dates first: what is free for these nights and what each unit would cost, so a
+   * receptionist can answer the caller before choosing anything. Priced exactly as a booking
+   * with no discount is, one rate-plan read per unit TYPE rather than per unit.
+   */
+  async freeUnits(query: FreeUnitsQueryDTO, propertyId: string): Promise<FreeUnits> {
+    if (query.check_in_date < todayInPropertyTZ()) {
+      throw AppError.badRequest('A new booking can’t start in the past.');
+    }
+    const nights = nightsBetween(new Date(query.check_in_date), new Date(query.check_out_date));
+    const units = await this.repository.freeUnits(propertyId, query.check_in_date, query.check_out_date);
+    const totals = new Map<string, number | null>();
+    let currency = 'BWP';
+    for (const type of new Set(units.map((u) => u.type))) {
+      const plan = await this.pricing?.getActivePlan(type as UnitType).catch((e: unknown) => {
+        if (e instanceof AppError) return null; // no active rate plan — shown as "no price set"
+        throw e;
+      });
+      if (!plan || !this.pricing) {
+        totals.set(type, null);
+        continue;
+      }
+      const price = this.pricing.priceStay(plan, nights);
+      currency = price.currency;
+      totals.set(
+        type,
+        buildReservationPricing({
+          currency,
+          nights,
+          baseAmount: price.base_amount,
+          taxRateBps: plan.tax_rate_bps,
+          depositPct: plan.deposit_pct,
+          discount: null,
+        }).total_amount
+      );
+    }
+    return { nights, currency, units: units.map((u) => ({ ...u, total_amount: totals.get(u.type) ?? null })) };
+  }
+
   async getCalendar(query: CalendarQueryDTO, propertyId: string): Promise<CalendarView> {
     const today = todayInPropertyTZ();
     const from = query.from ?? today;

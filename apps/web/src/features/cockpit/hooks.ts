@@ -26,6 +26,7 @@ export function useCheckIn() {
     mutationFn: (reservationId: string) => checkIn(reservationId),
     onSuccess: () => {
       toast.success('Guest checked in');
+      qc.invalidateQueries({ queryKey: ['reservations'] });
       qc.invalidateQueries({ queryKey: BOARD_KEY });
     },
     onError: (e) => toast.error(errMessage(e)),

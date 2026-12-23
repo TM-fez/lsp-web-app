@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // The money panel, after CONFIRMED was decoupled from paid (owner decision 2026-09-07).
@@ -39,7 +40,6 @@ let folioData: Record<string, unknown> | undefined = {
 };
 
 vi.mock('./hooks', () => ({
-  useCreateReservation: () => idle,
   useUpdateReservation: () => idle,
   useCancelReservation: () => idle,
   useRemoveReservation: () => idle,
@@ -51,7 +51,6 @@ vi.mock('./hooks', () => ({
   useMarkNoShow: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useFolio: () => ({ isLoading: false, isError: false, data: folioData, refetch: vi.fn() }),
   useConfirmReservation: () => ({ mutateAsync: confirmMutate, isPending: false }),
-  useAvailability: () => ({ data: undefined, isFetching: false }),
   useReservationPricing: () => ({
     isLoading: false,
     data: {
@@ -98,7 +97,8 @@ const booking = {
 
 const rooms = [{ id: 'room-1', code: 'B1', name: 'B Block', type: 'STANDARD' }] as never;
 
-function open(over: Record<string, unknown> = {}) {
+type Section = ComponentProps<typeof ReservationFormDrawer>['section'];
+function open(over: Record<string, unknown> = {}, section: Section = 'pay') {
   render(
     <ReservationFormDrawer
       open
@@ -107,6 +107,7 @@ function open(over: Record<string, unknown> = {}) {
       rooms={rooms}
       canUpdate
       canCancel
+      section={section}
     />,
   );
 }
@@ -185,7 +186,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
     it('offers a refund on a cancelled booking that still holds money, starting empty, capped at what is left', async () => {
       perms = ['invoices.refund'];
       cancelledWithMoney();
-      open({ status: 'CANCELLED' });
+      open({ status: 'CANCELLED' }, 'refund');
       const amount = screen.getByLabelText('Refund amount (Pula)') as HTMLInputElement;
       expect(amount.value).toBe('');
       expect(screen.getByText(/Up to BWP 400.00 can go back from here/)).toBeInTheDocument(); // P500 receipt, P100 already refunded
@@ -204,7 +205,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
         ...folioData!, total_amount: 50_000, paid_amount: 50_000, outstanding_amount: 0, credit_amount: 0, payment_state: 'PAID',
         invoices: [{ id: 'rcpt-1', number: 'RCPT-1', kind: 'BALANCE', status: 'PAID', total_amount: 50_000, refunded_amount: 0, created_at: '2026-08-24T10:00:00Z' }],
       };
-      open({ status: 'CONFIRMED' });
+      open({ status: 'CONFIRMED' }, 'refund');
       fireEvent.change(screen.getByLabelText('Refund amount (Pula)'), { target: { value: '500' } });
       fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Guest asked' } });
       fireEvent.click(screen.getByRole('button', { name: 'Refund BWP 500.00' }));
@@ -218,7 +219,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
       perms = ['invoices.refund'];
       cancelledWithMoney();
       refundMutate.mockRejectedValueOnce({ response: { status: 409, data: { error: 'Full Refund', message: 'This refunds everything and makes the stay free.' } } });
-      open({ status: 'CONFIRMED' });
+      open({ status: 'CONFIRMED' }, 'refund');
       fireEvent.change(screen.getByLabelText('Refund amount (Pula)'), { target: { value: '100' } });
       fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'x' } });
       fireEvent.click(screen.getByRole('button', { name: 'Refund BWP 100.00' }));
@@ -233,7 +234,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
         ...folioData!, total_amount: 148_200, paid_amount: 222_300, outstanding_amount: 0, credit_amount: 74_100, payment_state: 'PAID',
         invoices: [{ id: 'rcpt-1', number: 'RCPT-1', kind: 'BALANCE', status: 'PAID', total_amount: 222_300, refunded_amount: 0, created_at: '2026-08-24T10:00:00Z' }],
       };
-      open({ status: 'CONFIRMED' });
+      open({ status: 'CONFIRMED' }, 'refund');
       expect(screen.getByText(/Up to BWP 741.00 can go back from here — what was paid beyond the shortened stay/)).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText('Refund amount (Pula)'), { target: { value: '741.01' } });
       expect(screen.getByText('That is more than can be refunded from here.')).toBeInTheDocument();
@@ -247,7 +248,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
     it('is not offered without the refund permission', () => {
       perms = ['payments.create', 'payments.update'];
       cancelledWithMoney();
-      open({ status: 'CANCELLED' });
+      open({ status: 'CANCELLED' }, 'refund');
       expect(screen.queryByLabelText('Refund amount (Pula)')).not.toBeInTheDocument();
     });
 
@@ -256,7 +257,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
     it('is offered on a live, paid booking too, starting empty', async () => {
       perms = ['invoices.refund'];
       cancelledWithMoney();
-      open({ status: 'CONFIRMED' });
+      open({ status: 'CONFIRMED' }, 'refund');
       const amount = screen.getByLabelText('Refund amount (Pula)') as HTMLInputElement;
       expect(amount.value).toBe('');
       expect(screen.getByText(/Up to BWP 400.00 can go back from here/)).toBeInTheDocument();
@@ -269,7 +270,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
     it('is not offered when nothing has been paid', () => {
       perms = ['invoices.refund'];
       folioData = { ...folioData!, paid_amount: 0, invoices: [] };
-      open({ status: 'CONFIRMED' });
+      open({ status: 'CONFIRMED' }, 'refund');
       expect(screen.queryByLabelText('Refund amount (Pula)')).not.toBeInTheDocument();
     });
   });
@@ -292,14 +293,14 @@ describe('ReservationFormDrawer — the money on a booking', () => {
   // section that can no longer take a discount is headed "Price", not "Discount".
   it('shows "Deposit to confirm" and "Price & discount" only while the booking is pending', () => {
     perms = ['reservations.discount.request'];
-    open({ status: 'PENDING' });
+    open({ status: 'PENDING' }, 'price');
     expect(screen.getByText(/Deposit to confirm/)).toBeInTheDocument();
     expect(screen.getByText('Price & discount')).toBeInTheDocument();
   });
 
   it('hides "Deposit to confirm" and heads the box "Price" on a confirmed booking with no discount', () => {
     perms = ['reservations.discount.request'];
-    open({ status: 'CONFIRMED' });
+    open({ status: 'CONFIRMED' }, 'price');
     expect(screen.queryByText(/Deposit to confirm/)).not.toBeInTheDocument();
     expect(screen.queryByText('Price & discount')).not.toBeInTheDocument();
     expect(screen.getByText('Price', { exact: true })).toBeInTheDocument();
@@ -325,14 +326,14 @@ describe('ReservationFormDrawer — the money on a booking', () => {
       ...folioData!, total_amount: 172_300, paid_amount: 172_300, outstanding_amount: 0, credit_amount: 0, payment_state: 'PAID',
       invoices: [{ id: 'rcpt-1', number: 'RCPT-1', kind: 'BALANCE', status: 'PAID', total_amount: 172_300, refunded_amount: 0, created_at: '2026-08-24T10:00:00Z' }],
     };
-    open({ status: 'CONFIRMED' });
+    open({ status: 'CONFIRMED' }, 'refund');
     const reason = screen.getByLabelText('Reason');
     expect(reason.getAttribute('placeholder')).not.toMatch(/cancellation/i);
   });
 
   // (Post-launch polish) "Can't start in the past" only came as a toast after Save.
   it('says next to the date that a stay can’t be moved into the past, and offers no Save', () => {
-    open({ status: 'PENDING', check_in_date: '2099-01-10', check_out_date: '2099-01-12' });
+    open({ status: 'PENDING', check_in_date: '2099-01-10', check_out_date: '2099-01-12' }, 'change');
     fireEvent.change(screen.getByLabelText('Check-in'), { target: { value: '2001-01-01' } });
     expect(screen.getByText('A stay can’t be moved to start in the past.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
@@ -346,7 +347,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
       invoices: [{ id: 'rcpt-1', number: 'RCPT-1', kind: 'BALANCE', status: 'PAID', total_amount: 222_300, refunded_amount: 0, created_at: '2026-08-24T10:00:00Z' }],
     };
     open({ status: 'CONFIRMED' });
-    expect(screen.getByText(/refund due — the guest has paid more than the agreed price\. Refund it below\./)).toBeInTheDocument();
+    expect(screen.getByText(/refund due — the guest has paid more than the agreed price\. Use “Give a refund”\./)).toBeInTheDocument();
     expect(screen.queryByText(/Invoices page/)).not.toBeInTheDocument();
   });
 
@@ -362,7 +363,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
         { id: 'i2', number: 'CN-1', kind: 'REFUND', status: 'PAID', total_amount: 100_800, created_at: '2026-08-25T10:00:00Z' },
       ],
     };
-    open({ status: 'CONFIRMED' });
+    open({ status: 'CONFIRMED' }, 'price');
     expect(screen.queryByText('Total due')).not.toBeInTheDocument();
     expect(screen.getByText('Agreed total (after refunds)').parentElement).toHaveTextContent('BWP 0.00');
     expect(screen.getByText('Price at today’s rates').parentElement).toHaveTextContent('BWP 1,008.00');
@@ -371,7 +372,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
   it('still says "Total due" while no total has been agreed yet', () => {
     perms = ['payments.create', 'payments.update', 'reservations.discount.request'];
     folioData = { ...folioData!, total_source: 'PRICED' };
-    open();
+    open({}, 'price');
     expect(screen.getByText('Total due').parentElement).toHaveTextContent('BWP 1,008.00');
   });
 
@@ -488,6 +489,33 @@ describe('ReservationFormDrawer — the money on a booking', () => {
     const [first, second] = markPaidMutate.mock.calls.map((c) => c[0].idempotencyKey);
     expect(first).toMatch(UUID);
     expect(second).toBe(first);
+  });
+
+  // The booking stays open after a payment now: a second payment must not replay the first.
+  it('uses a new Idempotency-Key for the next payment after one goes through', async () => {
+    open({ status: 'CONFIRMED' });
+    for (const n of [1, 2]) {
+      if (!screen.queryByRole('button', { name: 'Record payment' })) fireEvent.click(screen.getByRole('button', { name: 'Take payment' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Record payment' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Yes — record/ }));
+      await waitFor(() => expect(markPaidMutate).toHaveBeenCalledTimes(n));
+      await waitFor(() => expect(screen.queryByRole('button', { name: /^Yes — record/ })).not.toBeInTheDocument());
+    }
+    const [first, second] = markPaidMutate.mock.calls.map((c) => c[0].idempotencyKey);
+    expect(second).not.toBe(first);
+  });
+
+  // It opens as a summary: what is owed, and buttons — no form until one is asked for.
+  it('opens as a summary, and takes money from a guest who is already in the unit', () => {
+    open({ status: 'CHECKED_IN' }, 'cancel');
+    expect(screen.getByText('BWP 508.00 still outstanding')).toBeInTheDocument();
+    expect(screen.queryByLabelText('How much did they pay?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Take payment' }));
+    expect(screen.getByLabelText('How much did they pay?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Change booking' }));
+    expect(screen.queryByLabelText('How much did they pay?')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Check-in')).toBeDisabled(); // arrival is fixed once they are in
+    expect(screen.getByLabelText('Check-out')).toBeEnabled();
   });
 
   it('hides the payment form once nothing is outstanding', () => {
