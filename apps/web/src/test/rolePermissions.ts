@@ -15,7 +15,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'payments.create', 'payments.read', 'payments.update', 'payroll.manage', 'payroll.read',
     'pricing.create', 'pricing.override', 'pricing.read', 'pricing.update', 'properties.read',
     'quotes.read', 'reports.read', 'reservations.read', 'rooms.read',
-    'stay_charges.create', 'cash.receive',
+    'stay_charges.create', 'cash.take', 'cash.receive',
   ],
   admin: [
     'activity.read', 'availability.read', 'buildings.create', 'buildings.read', 'buildings.update',

@@ -21,6 +21,9 @@ export function LoginPage() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
   const [error, setError] = useState<string | null>(null);
+  // (091) Set once the server says the password was right and the phone's code comes next.
+  const [askCode, setAskCode] = useState(false);
+  const [code, setCode] = useState('');
   const {
     register,
     handleSubmit,
@@ -37,11 +40,22 @@ export function LoginPage() {
   async function onSubmit(values: FormValues) {
     setError(null);
     try {
-      const res = await apiLogin(values.email, values.password);
+      const res = await apiLogin(values.email, values.password, askCode ? code.trim() : undefined);
+      if ('two_step_required' in res) {
+        setAskCode(true);
+        return;
+      }
       setAuth(res.accessToken, res.user);
       navigate('/');
-    } catch {
-      setError('Invalid email or password.');
+    } catch (e) {
+      const tooMany = (e as { response?: { status?: number } }).response?.status === 429;
+      setError(
+        tooMany
+          ? 'Too many tries. Wait a few minutes, then try again.'
+          : askCode
+            ? 'That code didn’t work. Codes change every 30 seconds — type the one showing now, or use a backup code.'
+            : 'Invalid email or password.',
+      );
     }
   }
 
@@ -90,21 +104,40 @@ export function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5" hidden={askCode}>
               <Label htmlFor="email" className="text-[11px] uppercase tracking-[0.18em] text-muted">Email</Label>
               <Input id="email" type="email" autoComplete="username" {...register('email')} />
               {errors.email && <p className="text-xs text-terra">{errors.email.message}</p>}
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5" hidden={askCode}>
               <Label htmlFor="password" className="text-[11px] uppercase tracking-[0.18em] text-muted">Password</Label>
               <Input id="password" type="password" autoComplete="current-password" {...register('password')} />
               {errors.password && <p className="text-xs text-terra">{errors.password.message}</p>}
             </div>
 
+            {askCode && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="login-code">Code from your phone</Label>
+                <Input id="login-code" autoComplete="one-time-code" autoFocus maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} />
+                <p className="text-xs text-muted">Open your authenticator app and type the 6 digits — or one of your backup codes.</p>
+                <button
+                  type="button"
+                  className="self-start text-xs text-forest underline"
+                  onClick={() => {
+                    setAskCode(false);
+                    setCode('');
+                    setError(null);
+                  }}
+                >
+                  Use a different account
+                </button>
+              </div>
+            )}
+
             {error && <p className="text-sm text-terra">{error}</p>}
 
-            <Button type="submit" variant="primary" disabled={isSubmitting} className="mt-3 h-11">
+            <Button type="submit" variant="primary" disabled={isSubmitting || (askCode && !code.trim())} className="mt-3 h-11">
               {isSubmitting && <Spinner className="text-cream" />}
               Sign In
             </Button>

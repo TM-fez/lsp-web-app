@@ -4,6 +4,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils/cn';
 import { useAuthStore } from '@/store/auth';
 import { useRooms } from '@/features/rooms/hooks';
+import { UnitExtrasButton } from '@/features/stays/UnitExtrasButton';
 import { useTurn } from './hooks';
 import { ChecklistDialog } from './ChecklistDialog';
 import { nextAction, actionLabel, canDoAction } from './util';
@@ -132,6 +133,7 @@ export function HousekeepingBoardPage() {
                               )}
                             </div>
                           )}
+                          <UnitExtrasButton roomId={room.id} roomCode={room.code} className="mt-2 min-h-11 w-full" />
                         </div>
                       );
                     })

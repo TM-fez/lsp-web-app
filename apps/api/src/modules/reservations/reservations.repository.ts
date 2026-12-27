@@ -286,6 +286,14 @@ export class ReservationsRepository {
         'properties.id as property_id',
         'properties.name as property_name',
       ])
+      // (091) What it has received, so a list can say "unpaid" beside "booked". Shown, never
+      // filtered on: money decides nothing about availability.
+      .select(
+        sql<number>`COALESCE((
+          SELECT SUM(CASE WHEN i.kind = 'REFUND' THEN -i.total_amount ELSE i.total_amount END)
+            FROM invoices i
+           WHERE i.reservation_id = reservations.id AND i.deleted_at IS NULL AND i.status IN ('PAID', 'REFUNDED')), 0)::int`.as('paid_amount')
+      )
       .where('reservations.deleted_at', 'is', null);
 
     let countQuery = this.db

@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useAuthStore } from '@/store/auth';
 import type { AppSettings } from '@/lib/api/settings';
+import { TwoStepCard } from './TwoStepCard';
 import { useSettings, useUpdateSettings, useChangePassword } from './hooks';
 
 /**
@@ -34,11 +35,12 @@ export function SettingsPage() {
         <p className="text-sm text-slate-500">
           {canEdit
             ? 'Your password, the business details printed on invoices, and the house rules.'
-            : 'Change your password.'}
+            : 'Your password and two-step login.'}
         </p>
       </div>
 
       <PasswordCard />
+      <TwoStepCard />
       {canRead && <BusinessSettings canEdit={canEdit} />}
     </div>
   );
@@ -217,6 +219,7 @@ function RulesCard({ settings, canEdit }: CardProps) {
   const seed = () => ({
     terms: settings.invoice_terms_days?.toString() ?? '',
     hold: settings.website_hold_hours?.toString() ?? '',
+    discount: settings.discount_limit_pct?.toString() ?? '',
   });
   const [form, setForm] = useState(seed);
   useEffect(() => setForm(seed()), [settings.updated_at]);
@@ -225,7 +228,8 @@ function RulesCard({ settings, canEdit }: CardProps) {
     v.trim() === '' || (/^\d+$/.test(v.trim()) && Number(v) >= min && Number(v) <= max);
   const termsOk = inRange(form.terms, 0, 90);
   const holdOk = inRange(form.hold, 1, 168);
-  const valid = termsOk && holdOk;
+  const discountOk = inRange(form.discount, 0, 100);
+  const valid = termsOk && holdOk && discountOk;
   // Empty means "use the default", which the server stores as NULL.
   const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
@@ -233,7 +237,7 @@ function RulesCard({ settings, canEdit }: CardProps) {
     e.preventDefault();
     if (!valid) return;
     try {
-      await update.mutateAsync({ invoice_terms_days: num(form.terms), website_hold_hours: num(form.hold) });
+      await update.mutateAsync({ invoice_terms_days: num(form.terms), website_hold_hours: num(form.hold), discount_limit_pct: num(form.discount) });
     } catch {
       /* hook surfaces the error toast */
     }
@@ -263,6 +267,14 @@ function RulesCard({ settings, canEdit }: CardProps) {
             error={holdOk ? undefined : 'Enter a whole number of hours from 1 to 168 (7 days).'}
           >
             <Input id="set-hold" inputMode="numeric" placeholder={String(defaults.website_hold_hours)} value={form.hold} onChange={(e) => setForm((f) => ({ ...f, hold: e.target.value }))} />
+          </Field>
+          <Field
+            id="set-discount"
+            label="Reception’s discount limit (%)"
+            hint="Reception can give a discount up to this without asking. Anything bigger still needs a manager. Leave empty to always ask."
+            error={discountOk ? undefined : 'Enter a whole number from 0 to 100.'}
+          >
+            <Input id="set-discount" inputMode="numeric" placeholder="Always ask" value={form.discount} onChange={(e) => setForm((f) => ({ ...f, discount: e.target.value }))} />
           </Field>
         </fieldset>
         {canEdit && (

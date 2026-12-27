@@ -8,6 +8,11 @@ export interface AuthUser {
   permissions: string[];
 }
 
+/** Two-step login is on: the password was right, the phone's code comes next. */
+export interface TwoStepRequired {
+  two_step_required: true;
+}
+
 export interface LoginResponse {
   accessToken: string;
   user: AuthUser;
@@ -255,6 +260,12 @@ export interface Reservation {
   property_name?: string | null;
   /** The live check-in, on by-id reads only — what Check out needs. */
   occupancy_id?: string | null;
+  /** Net money received, on list rows (thebe). */
+  paid_amount?: number;
+  /** (091) A manager set the price; a discount can't go on top. */
+  price_set_by_hand?: boolean;
+  /** (091) How a stay nobody checked in was closed, when that is how it ended. */
+  closed_how?: 'NO_SHOW' | 'NIGHT_CHECK' | 'PAST_STAY' | null;
 }
 
 export interface Lead {

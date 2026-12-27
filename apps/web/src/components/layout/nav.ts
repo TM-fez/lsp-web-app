@@ -61,6 +61,8 @@ export const PLACES: Place[] = [
       { to: '/finance', label: 'Overview', perm: 'invoices.read' },
       { to: '/invoices', label: 'Invoices', perm: 'invoices.read' },
       { to: '/payments', label: 'Payments', perm: 'payments.read' },
+      { to: '/cash', label: 'Cash', perm: 'cash.take' },
+      { to: '/overrides', label: 'Overrides', perm: 'invoices.read' },
       { to: '/expenses', label: 'Expenses', perm: 'expenses.read' },
       { to: '/operating-expenses', label: 'Operating costs', perm: 'opex.read' },
       { to: '/payroll', label: 'Payroll', perm: 'payroll.read' },

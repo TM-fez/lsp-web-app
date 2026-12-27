@@ -1,4 +1,5 @@
-import type { ReservationStatus, ReservationSource, PaymentState } from '@/types';
+import type { Reservation, ReservationStatus, ReservationSource, PaymentState } from '@/types';
+import { calendarDay, todayISO } from '@/lib/utils/date';
 import { pulaAmountError, pulaToThebe } from '@/lib/utils/money';
 
 type Tone = 'slate' | 'green' | 'amber' | 'blue' | 'rose' | 'violet';
@@ -25,6 +26,50 @@ export const statusTone: Record<ReservationStatus, Tone> = {
 // "no show" reads as two words rather than a status, so hyphenate it.
 export const statusLabel = (s: ReservationStatus) =>
   s === 'BLOCKED' ? 'OTA block' : s === 'NO_SHOW' ? 'no-show' : s.replace(/_/g, ' ').toLowerCase();
+
+type StayFacts = Pick<Reservation, 'status' | 'check_in_date' | 'check_out_date'>;
+
+/**
+ * (091) One plain status per stay — what staff would say out loud today — instead of the stored
+ * word plus some arithmetic with the dates. Money is its own badge (`moneyBadge`), always.
+ */
+export function stayStatus({ status, check_in_date, check_out_date }: StayFacts, today = todayISO()): { label: string; tone: Tone } {
+  const arrives = calendarDay(check_in_date);
+  const leaves = calendarDay(check_out_date);
+  switch (status) {
+    case 'PENDING':
+    case 'CONFIRMED':
+      if (arrives < today) return { label: 'needs an answer', tone: 'rose' };
+      if (arrives === today) return { label: 'arriving today', tone: 'blue' };
+      return status === 'PENDING' ? { label: 'waiting to confirm', tone: 'amber' } : { label: 'booked', tone: 'green' };
+    case 'CHECKED_IN':
+      if (leaves < today) return { label: 'should have left', tone: 'rose' };
+      return leaves === today ? { label: 'leaving today', tone: 'amber' } : { label: 'staying', tone: 'blue' };
+    case 'CHECKED_OUT':
+      return { label: 'left', tone: 'slate' };
+    case 'CANCELLED':
+      return { label: 'cancelled', tone: 'rose' };
+    case 'NO_SHOW':
+      return { label: 'didn’t arrive', tone: 'rose' };
+    case 'BLOCKED':
+      return { label: 'Booking.com hold', tone: 'violet' };
+  }
+}
+
+/** The money half of a list row. Null where it says nothing (not loaded, or nothing can be owed). */
+export function moneyBadge(
+  r: Pick<Reservation, 'status' | 'folio_total_amount' | 'paid_amount'>,
+): { label: string; tone: Tone } | null {
+  if (r.paid_amount === undefined || r.status === 'BLOCKED') return null;
+  if (r.status === 'CANCELLED' || r.status === 'NO_SHOW') {
+    return r.paid_amount > 0 ? { label: 'holds money', tone: 'amber' } : null;
+  }
+  const total = r.folio_total_amount;
+  if (total != null && r.paid_amount >= total) {
+    return total === 0 ? { label: 'nothing owed', tone: 'slate' } : { label: 'paid', tone: 'green' };
+  }
+  return r.paid_amount > 0 ? { label: 'part paid', tone: 'amber' } : { label: 'unpaid', tone: 'rose' };
+}
 
 /**
  * The MONEY badge, deliberately separate from statusTone above.

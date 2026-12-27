@@ -146,7 +146,7 @@ SELECT r.id, p.id
     ('operations', 'stay_price.set'), ('operations', 'cash.take'), ('operations', 'cash.receive'),
     ('reception', 'stay_charges.create'), ('reception', 'cash.take'),
     ('housekeeping', 'stay_charges.create'), ('housekeeping', 'cash.take'),
-    ('accounts', 'stay_charges.create'), ('accounts', 'cash.receive')
+    ('accounts', 'stay_charges.create'), ('accounts', 'cash.take'), ('accounts', 'cash.receive')
   )
 ON CONFLICT DO NOTHING;
 

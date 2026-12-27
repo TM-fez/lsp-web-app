@@ -11,14 +11,15 @@ describe('the six places', () => {
     expect(ids('admin')).toEqual(['today', 'bookings', 'units', 'guests', 'money', 'settings']);
     expect(ids('reception')).toEqual(['today', 'bookings', 'units', 'guests', 'money', 'settings']);
     expect(ids('accounts')).toEqual(['bookings', 'units', 'guests', 'money', 'settings']);
-    expect(ids('housekeeping')).toEqual(['today', 'units']);
+    // (091) Money for a cleaner is one tab: the cash they are holding.
+    expect(ids('housekeeping')).toEqual(['today', 'units', 'money']);
     expect(ids('maintenance')).toEqual(['units']);
     expect(ids('contractor')).toEqual(['units']);
   });
 
   it('shows only the tabs a role can open — reception sees Invoices, never Payroll', () => {
     const money = placesFor(as('reception')).find((p) => p.id === 'money')!;
-    expect(money.tabs.map((t) => t.to)).toEqual(['/finance', '/invoices', '/payments']);
+    expect(money.tabs.map((t) => t.to)).toEqual(['/finance', '/invoices', '/payments', '/cash', '/overrides']);
   });
 
   it('never lists the same screen twice', () => {
