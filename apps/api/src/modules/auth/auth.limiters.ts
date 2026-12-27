@@ -48,3 +48,21 @@ export function createLoginLimiters(): RequestHandler[] {
     failedLoginGate(wide, (req) => emailOf(req) || req.ip || 'unknown'),
   ];
 }
+
+/**
+ * (091) Guessing the six-digit second step. Whoever is here already has the password, so the
+ * per-minute gates above are too generous: ten wrong codes per account in 15 minutes, from
+ * anywhere, makes a million-code guess take years.
+ */
+export function createCodeLimiter(): RequestHandler {
+  return rateLimit({
+    windowMs: 15 * 60_000,
+    max: Math.max(10, env.RATE_LIMIT_AUTH_MAX),
+    standardHeaders: true,
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    skip: (req) => !req.body?.code,
+    keyGenerator: (req) => `code|${emailOf(req)}`,
+    message: { ...tooMany, message: 'Too many wrong codes — wait 15 minutes and try again.' },
+  });
+}

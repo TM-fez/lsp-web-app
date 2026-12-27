@@ -34,6 +34,8 @@ describe('runSweep', () => {
       revenueNightsWritten: 8,
       revenueNightsSuperseded: 5,
       revenueUnpriced: 3,
+      nightCheckAsked: 0,
+      nightCheckClosed: 0,
     });
     expect(holds.releaseExpired).toHaveBeenCalledOnce();
     expect(quotes.expireStaleQuotes).toHaveBeenCalledOnce();
@@ -74,6 +76,8 @@ describe('runSweep', () => {
       revenueNightsWritten: 0,
       revenueNightsSuperseded: 0,
       revenueUnpriced: 0,
+      nightCheckAsked: 0,
+      nightCheckClosed: 0,
     });
     expect(quotes.expireStaleQuotes).toHaveBeenCalledOnce();
   });

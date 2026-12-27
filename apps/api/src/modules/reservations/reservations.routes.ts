@@ -19,8 +19,8 @@ import { idempotent } from '../../core/middleware/idempotency.middleware.js';
 import { CreateReservationSchema, UpdateReservationSchema, ClaimOtaBookingSchema, MarkPaidSchema, ConfirmReservationSchema } from './reservations.types.js';
 import { rejectOverlappingHold } from '../holds/holds.conflicts.js';
 
-export function createReservationsRouter(dbInstance = db): Router {
-  const router = Router();
+/** The one way to build the bookings service with everything it needs to price and take money. */
+export function createReservationsService(dbInstance = db): ReservationsService {
   const repository = new ReservationsRepository(dbInstance);
   const rooms = new RoomsRepository(dbInstance);
   const pricing = new PricingService(new PricingRepository(dbInstance));
@@ -28,7 +28,12 @@ export function createReservationsRouter(dbInstance = db): Router {
   // (quote + hold + intent + receipt + the re-sized open invoice, under the booking's lock).
   const quotes = new QuotesService(new QuotesRepository(dbInstance), pricing);
   const payments = new PaymentsService(new PaymentsRepository(dbInstance), new HoldsRepository(dbInstance), quotes);
-  const service = new ReservationsService(repository, rooms, pricing, payments);
+  return new ReservationsService(repository, rooms, pricing, payments);
+}
+
+export function createReservationsRouter(dbInstance = db): Router {
+  const router = Router();
+  const service = createReservationsService(dbInstance);
   const controller = new ReservationsController(service);
 
   router.use(authenticate);

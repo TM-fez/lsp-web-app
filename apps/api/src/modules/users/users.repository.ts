@@ -316,6 +316,10 @@ export class UsersRepository {
         .where('revoked', '=', false)
         .execute();
 
+      // (091) An admin's reset is also the way back in after a lost phone, so it switches
+      // two-step off. The person can set it up again from My account.
+      const twoStep = await trx.deleteFrom('user_two_step').where('user_id', '=', id).returning('user_id').executeTakeFirst();
+
       await trx
         .insertInto('audit_logs')
         .values({
@@ -324,7 +328,7 @@ export class UsersRepository {
           action: 'UPDATE',
           entity: 'user_password',
           entity_id: id,
-          diff: JSON.stringify({ password_reset: true }),
+          diff: JSON.stringify({ password_reset: true, ...(twoStep ? { two_step_off: true } : {}) }),
           ip_address: meta.ip ?? null,
         })
         .execute();

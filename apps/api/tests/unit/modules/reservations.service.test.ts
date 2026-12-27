@@ -533,8 +533,11 @@ describe('ReservationsService', () => {
       expect(out.status).toBe('NO_SHOW');
       expect(repository.update).toHaveBeenCalledWith(
         'res-n',
-        expect.objectContaining({ status: 'NO_SHOW' }),
+        // What it was before is kept, so the answer can be undone (091).
+        expect.objectContaining({ status: 'NO_SHOW', closed_from_status: 'CONFIRMED', closed_how: 'NO_SHOW' }),
         expect.anything(),
+        undefined,
+        expect.objectContaining({ validate: expect.any(Function) }),
       );
     });
 
@@ -547,11 +550,11 @@ describe('ReservationsService', () => {
       expect(repository.update).not.toHaveBeenCalled();
     });
 
-    it('refuses anything that is not confirmed', async () => {
+    it('refuses a guest who already checked in', async () => {
       repository.findById.mockResolvedValue({ ...dueYesterday, status: 'CHECKED_IN' } as any);
       await expect(
         service.markNoShow('res-n', { userId: 'u1' } as any),
-      ).rejects.toThrow('Only a confirmed booking can be marked a no-show');
+      ).rejects.toThrow('Only a booking still waiting for its guest can be marked a no-show');
     });
   });
 

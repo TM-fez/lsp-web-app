@@ -6,6 +6,9 @@ import { AppError } from '../../core/errors/AppError.js';
 import { describeThebe, REFUND_LOWERED_REASON } from '../../core/money/folio.js';
 import type { ReservationPricing, NotPriceable } from './reservations.pricing.js';
 import { paidToDate, lockReservation, TERMINAL_RESERVATION_STATUSES } from '../../core/money/folio.js';
+import { getAppSettings } from '../../core/settings/appSettings.js';
+import { emailLatestReceipt } from '../invoices/invoices.receiptEmail.js';
+import { activeChargesTotal } from '../../core/money/stayTotal.js';
 import { inTransaction } from '../../core/db/transaction.js';
 import { reconcileReceivable } from '../invoices/invoices.receivable.js';
 import { HousekeepingRepository } from '../housekeeping/housekeeping.repository.js';
@@ -104,6 +107,20 @@ export class ReservationsRepository {
    */
   async paidToDate(reservationIds: string[]): Promise<Map<string, number>> {
     return paidToDate(this.db, reservationIds);
+  }
+
+  /** (091) How much off reception may give without asking (%), or null when they always ask. */
+  async discountLimitPct(): Promise<number | null> {
+    return (await getAppSettings(this.db))?.discount_limit_pct ?? null;
+  }
+
+  emailLatestReceipt(reservationId: string, meta: ReservationRequestMeta): Promise<string | null> {
+    return emailLatestReceipt(this.db, reservationId, meta);
+  }
+
+  /** (091) Extras on this booking's bill that have not been waived, in thebe. */
+  async chargesTotal(reservationId: string): Promise<number> {
+    return activeChargesTotal(this.db, reservationId);
   }
 
   /**
@@ -340,7 +357,7 @@ export class ReservationsRepository {
   }
 
   async create(reservation: NewReservation, meta: ReservationRequestMeta): Promise<ReservationRow> {
-    return this.db.transaction().execute(async (trx) => {
+    return inTransaction(this.db, async (trx) => {
       // (Round 4) The foreign keys cannot see a SOFT delete, so a booking could still be made
       // on a unit or for a guest that is being removed at that very moment. Share-lock them and
       // look at deleted_at: this conflicts with the delete's FOR UPDATE, so whichever of the
@@ -736,7 +753,9 @@ export class ReservationsRepository {
     if (!['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes(after.status)) return;
 
     const paid = (await paidToDate(trx, [after.id])).get(after.id) ?? 0;
-    if (after.status === 'PENDING' && paid === 0) {
+    // (091) A price a manager set by hand is an agreement: it moves by the difference, like a
+    // confirmed stay, and is never re-priced from the rate card.
+    if (after.status === 'PENDING' && paid === 0 && !after.price_set_by_hand) {
       await this.refreezeUnpaid(trx, after, meta, price);
       return;
     }
@@ -763,13 +782,18 @@ export class ReservationsRepository {
     meta: ReservationRequestMeta,
     price: StayPricer
   ): Promise<void> {
-    if (current.status !== 'PENDING' || current.folio_total_amount == null) return;
+    if (current.status !== 'PENDING' || current.folio_total_amount == null || current.price_set_by_hand) return;
     const priced = await price(trx, current, current);
     if (!priced.priceable) return;
     await this.agreePriceIn(
       trx,
       current.id,
-      { total: priced.total_amount, currency: priced.currency, taxRateBps: priced.tax_rate_bps },
+      {
+        // (091) Extras on the bill are not part of the rate card, so a re-price keeps them.
+        total: priced.total_amount + (await activeChargesTotal(trx, current.id)),
+        currency: priced.currency,
+        taxRateBps: priced.tax_rate_bps,
+      },
       meta,
       'refreeze'
     );

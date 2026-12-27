@@ -1,3 +1,4 @@
+import { recordCashTaken } from '../../core/money/cash.js';
 import { releaseReservationHolds } from '../holds/holds.release.js';
 import { Kysely, sql } from 'kysely';
 import type { Database, PaymentIntentRow, NewPaymentIntent, PaymentAttemptRow, NewAuditLog, NewQuote } from '../../db/types.js';
@@ -329,6 +330,17 @@ export class PaymentsRepository {
         .where('id', '=', params.holdId)
         .where('status', '=', 'HELD')
         .execute();
+
+      if (params.method === 'CASH') {
+        const room = reservation
+          ? reservation.room_id
+          : (await trx.selectFrom('holds').select('room_id').where('id', '=', params.holdId).executeTakeFirst())?.room_id;
+        await recordCashTaken(
+          trx,
+          { intentId: intent.id, reservationId: reservation?.id ?? null, roomId: room ?? null, amount: intent.amount },
+          meta.userId
+        );
+      }
 
       audit('payment_intents', params.intentId, { status: 'PAID', invoice_id: receipt.id });
       audit('holds', params.holdId, { status: 'CONFIRMED' });

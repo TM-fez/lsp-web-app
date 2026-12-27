@@ -6,6 +6,7 @@ import { jwtKeys } from '../../config/jwt.js';
 import { AppError } from '../../core/errors/AppError.js';
 import { writeAuditLog } from '../../core/audit/audit.service.js';
 import * as authRepo from './auth.repository.js';
+import * as twoStep from './twoStep.service.js';
 import type { AuthUser, TokenPair, RequestMeta } from './auth.types.js';
 import type { JwtPayload } from '@lsp/shared-types';
 
@@ -65,8 +66,9 @@ async function buildAuthUser(userId: string): Promise<AuthUser> {
 export async function login(
   email: string,
   password: string,
-  meta: RequestMeta
-): Promise<{ tokens: TokenPair; user: AuthUser }> {
+  meta: RequestMeta,
+  code?: string
+): Promise<{ tokens: TokenPair; user: AuthUser } | { twoStepRequired: true }> {
   const userRow = await authRepo.findUserByEmail(email);
 
   // Deliberate timing parity: run bcrypt even on unknown email to prevent
@@ -93,6 +95,24 @@ export async function login(
 
   if (!userRow.active) {
     throw AppError.unauthorized('Account is inactive');
+  }
+
+  // (091) The password was right; anyone with two-step on must now show the code as well. No
+  // session, cookie or token exists until they have.
+  if (await twoStep.isOn(userRow.id)) {
+    if (!code) return { twoStepRequired: true };
+    if (!(await twoStep.verify(userRow.id, code, meta))) {
+      await writeAuditLog({
+        request_id: meta.requestId ?? null,
+        user_id: userRow.id,
+        action: 'CREATE',
+        entity: 'auth_login',
+        entity_id: userRow.id,
+        diff: JSON.stringify({ success: false, reason: 'wrong_code' }),
+        ip_address: meta.ip ?? null,
+      });
+      throw AppError.unauthorized('That code isn’t right, or it has already been used. Wait for a new one and try again.');
+    }
   }
 
   const permissions = await authRepo.findEffectivePermissions(userRow.id, userRow.roleId);

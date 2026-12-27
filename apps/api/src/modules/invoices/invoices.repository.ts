@@ -1,3 +1,4 @@
+import { recordCashTaken } from '../../core/money/cash.js';
 import { Kysely, sql } from 'kysely';
 import type { Database, InvoiceRow, NewInvoice } from '../../db/types.js';
 import { AppError } from '../../core/errors/AppError.js';
@@ -408,6 +409,18 @@ export class InvoicesRepository {
         note: opts.note ?? 'Marked paid from the invoice',
         created_by: meta.userId,
       }).execute();
+      if (opts.method === 'CASH' && invoice.reservation_id) {
+        const booking = await trx
+          .selectFrom('reservations')
+          .select('room_id')
+          .where('id', '=', invoice.reservation_id)
+          .executeTakeFirst();
+        await recordCashTaken(
+          trx,
+          { intentId: intent.id, reservationId: invoice.reservation_id, roomId: booking?.room_id ?? null, amount: invoice.total_amount },
+          meta.userId
+        );
+      }
 
       await trx.insertInto('audit_logs').values([
         {

@@ -3,8 +3,8 @@ import { rateLimit } from 'express-rate-limit';
 import { env } from '../../config/env.js';
 import { validateBody } from '../../core/middleware/validate.middleware.js';
 import { authenticate } from '../../core/auth/authenticate.middleware.js';
-import { loginSchema, changePasswordSchema } from './auth.schema.js';
-import { createLoginLimiters } from './auth.limiters.js';
+import { loginSchema, changePasswordSchema, twoStepCodeSchema, twoStepPasswordSchema } from './auth.schema.js';
+import { createCodeLimiter, createLoginLimiters } from './auth.limiters.js';
 import * as authController from './auth.controller.js';
 
 const router = Router();
@@ -35,7 +35,7 @@ const refreshLimiter = rateLimit({
 });
 
 // ── Public endpoints ───────────────────────────────────────────────────────────
-router.post('/login',   ...loginLimiters, validateBody(loginSchema), authController.login);
+router.post('/login',   ...loginLimiters, createCodeLimiter(), validateBody(loginSchema), authController.login);
 router.post('/refresh', refreshLimiter,                    authController.refresh);
 router.post('/logout',                                     authController.logout);
 
@@ -44,5 +44,12 @@ router.get ('/me',          authenticate, authController.me);
 router.post('/logout-all',  authenticate, authController.logoutAll);
 // (P7) Same brute-force ceiling as login: it, too, is a password guess.
 router.post('/change-password', authenticate, changePasswordLimiter, validateBody(changePasswordSchema), authController.changePassword);
+
+// (091) Two-step login. Turning it on or off asks for the password again, so each is a password
+// guess too and shares change-password's per-account ceiling.
+router.get ('/two-step',         authenticate, authController.twoStepStatus);
+router.post('/two-step/start',   authenticate, changePasswordLimiter, validateBody(twoStepPasswordSchema), authController.twoStepStart);
+router.post('/two-step/confirm', authenticate, changePasswordLimiter, validateBody(twoStepCodeSchema), authController.twoStepConfirm);
+router.post('/two-step/off',     authenticate, changePasswordLimiter, validateBody(twoStepPasswordSchema), authController.twoStepOff);
 
 export { router as authRouter };

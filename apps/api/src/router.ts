@@ -4,6 +4,8 @@ import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { createContactsRouter } from './modules/crm/contacts/contacts.routes.js';
 import { createLeadsRouter } from './modules/crm/leads/leads.routes.js';
 import { createReservationsRouter } from './modules/reservations/reservations.routes.js';
+import { createStaysRouter } from './modules/stays/stays.routes.js';
+import { createCashRouter } from './modules/cash/cash.routes.js';
 import { createRoomsRouter } from './modules/rooms/rooms.routes.js';
 import { createPropertiesRouter } from './modules/properties/properties.routes.js';
 import { createPublicRouter } from './modules/public/public.routes.js';
@@ -46,11 +48,14 @@ router.use('/contacts',  createContactsRouter());
 router.use('/leads',     createLeadsRouter());
 
 // ── Sprint 2 — Reservations ───────────────────────────────────────────────────
-router.use(['/reservations', '/payments', '/invoices', '/holds', '/checkins', '/public'], recogniseRevenueAfterWrite());
+router.use(['/reservations', '/payments', '/invoices', '/holds', '/checkins', '/public', '/stays', '/cash'], recogniseRevenueAfterWrite());
 
 // Small "everything" lists: ?limit= / ?page= is opt-in; without them the answer is unchanged.
 router.get(['/users', '/payroll/employees', '/expenses', '/operating-expenses'], optInPaging);
 router.use('/reservations', createReservationsRouter());
+// (091) Stays that already happened, extras, price changes and write-offs; and cash in hand.
+router.use('/stays', createStaysRouter());
+router.use('/cash', createCashRouter());
 
 // ── Sprint 3 — Rooms ──────────────────────────────────────────────────────────
 router.use('/rooms', createRoomsRouter());
