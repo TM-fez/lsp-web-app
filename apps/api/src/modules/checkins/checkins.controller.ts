@@ -62,6 +62,14 @@ export class CheckinsController {
     }
   };
 
+  previewCheckOut = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json(await this.service.previewCheckOut(req.params.id as string));
+    } catch (err) {
+      next(err);
+    }
+  };
+
   checkOut = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const dto = req.body as CheckOutDTO;

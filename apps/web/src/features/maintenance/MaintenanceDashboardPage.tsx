@@ -166,7 +166,7 @@ export function MaintenanceDashboardPage() {
                     >
                       <div className="min-w-0">
                         <div className="truncate font-medium text-slate-900">{o.title}</div>
-                        <div className="text-xs text-slate-500">{roomCode(o.room_id)}</div>
+                        <div className="text-xs text-slate-500">{o.room_code ?? roomCode(o.room_id)}</div>
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
                         <Badge tone={priorityTone[o.priority]}>{priorityLabel(o.priority)}</Badge>

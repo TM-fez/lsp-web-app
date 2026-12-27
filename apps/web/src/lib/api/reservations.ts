@@ -175,13 +175,25 @@ export async function getReservationPricing(
   return data;
 }
 
-export async function checkAvailability(params: {
-  room_id: string;
+export interface FreeUnit {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  capacity: number;
+  building_name: string | null;
+  housekeeping_status: string;
+  /** Thebe, VAT included, at today's rates. Null when this kind of unit has no price set. */
+  total_amount: number | null;
+}
+
+/** What a new booking could take for these nights, with prices. */
+export async function getFreeUnits(params: {
   check_in_date: string;
   check_out_date: string;
-}): Promise<boolean> {
-  const { data } = await api.get<{ available: boolean }>('/reservations/availability', { params });
-  return data.available;
+}): Promise<{ nights: number; currency: string; units: FreeUnit[] }> {
+  const { data } = await api.get('/reservations/free-units', { params });
+  return data;
 }
 
 /** (Calendar) The front-desk board for the active property: `days` nights from `from`. */

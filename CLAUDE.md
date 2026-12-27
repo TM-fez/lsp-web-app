@@ -381,6 +381,30 @@ export function useCreateRoom() {
 - `components/ui/` is hand-written shadcn-*style*, not CLI-generated. `Dialog` is styled as a
   right-side drawer — hence `*FormDrawer.tsx`.
 
+**Six places, one frame (Review 2026-12).** ✅ Owner decision: fewer screens, nothing removed. The
+sidebar, the Operations / Finance / Admin switch, the classic cockpit and the separate reservations
+page are gone. Everything signed-in renders inside `DeskShell` (`features/desk/`): **Today, Bookings,
+Units, Guests, Money, Settings**, each with tabs. `PLACES` in `components/layout/nav.ts` is the only
+menu definition — a new screen is a *tab of one of the six*, never a seventh place, and its `perm`
+drives the menu, the route guard and the browser-tab title. A place shows only if the person can open
+one of its perm-gated tabs. Screens kept their old URLs; `/desk*` and `/reservations(/:id)` redirect.
+Notifications link to `/reservations/<id>` and `/maintenance/<id>`, which open that record in place.
+- **Today (`/`) is the first screen after login**, in the order the day happens (leaving → units being
+  readied → arriving → website). Every live list refreshes itself (`DESK_LIVE_MS`).
+- Anything named opens in place through `useDeskPanels()` (booking / guest / unit / new booking) — one
+  panel at a time, never a jump to another screen to search again.
+- **A booking opens as a summary** (`BookingDrawer`): money owed, then one button per job, one section
+  open at a time. `ReservationFormDrawer` only chooses between it and `NewBookingDrawer`, which asks
+  nights → free unit with its price (`GET /reservations/free-units`) → guest.
+
+**Overstays and check-out (Review 2026-12).** (a) A guest still in a unit after their leaving day keeps
+it off sale *for tonight* everywhere "is it free" is asked (`core/availability/stillInTonight.ts`); a
+guest merely due out today does not. (b) Closed and under-repair units are exported to Booking.com as
+busy. (c) **Check-out asks, never refuses**: money still owed, extra nights or leaving early are a 409
+question answered in the request (`confirm_unpaid`, …). Leaving early never changes the price by
+itself. (d) A website request is worded as a request until staff confirm it, and the guest is emailed
+when it expires unpaid.
+
 ## Access and property scope (Round 4)
 
 Who may see what, beyond "do they hold the permission". Read this before adding a list, a report or a
@@ -399,7 +423,7 @@ write endpoint that touches property data.
   audit table was spending ~1 s in JIT compilation; check `EXPLAIN` before assuming an index is the fix.
 - Every money field has a ceiling: `MAX_MONEY_THEBE` (P1,000,000) in `core/money/limits.ts`. A rate ladder
   must not go down (weekly ≥ nightly, monthly ≥ weekly) — the price engine would sell a night as a week.
-- Web: every signed-in route is guarded by `RouteGuard` (the AppShell wraps its `<Outlet/>`), keyed by
+- Web: every signed-in route is guarded by `RouteGuard` (the `DeskShell` wraps its `<Outlet/>`), keyed by
   `permForPath` in `components/layout/nav.ts`. `router/routeGuards.test.tsx` fails if a route is added
   without being listed there, so add the page's API permission when you add a route. Role permissions in
   `test/rolePermissions.ts` are a snapshot checked against the DB by an API test.

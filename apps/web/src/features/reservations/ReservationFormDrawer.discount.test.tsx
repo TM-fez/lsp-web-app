@@ -20,7 +20,6 @@ vi.mock('./GuestPicker', () => ({ GuestPicker: () => <div data-testid="guest-pic
 const idle = { mutateAsync: vi.fn(), isPending: false };
 
 vi.mock('./hooks', () => ({
-  useCreateReservation: () => idle,
   useUpdateReservation: () => idle,
   useCancelReservation: () => idle,
   useRemoveReservation: () => idle,
@@ -30,7 +29,6 @@ vi.mock('./hooks', () => ({
   useClaimOtaBooking: () => idle,
   useMarkPaid: () => idle,
   useMarkNoShow: () => idle,
-  useAvailability: () => ({ data: undefined, isFetching: false }),
   useReservationPricing: () => ({ isLoading: false, data: undefined }),
   useFolio: () => ({ isLoading: false, isError: false, data: undefined, refetch: vi.fn() }),
   useConfirmReservation: () => idle,
@@ -46,7 +44,7 @@ const base = {
 const rooms = [{ id: 'room-1', code: 'B1', name: 'B Block', type: 'STANDARD' }] as never;
 
 function open(over: Record<string, unknown> = {}) {
-  render(<ReservationFormDrawer open onOpenChange={() => {}} reservation={{ ...base, ...over } as never} rooms={rooms} canUpdate canCancel />);
+  render(<ReservationFormDrawer open onOpenChange={() => {}} reservation={{ ...base, ...over } as never} rooms={rooms} canUpdate canCancel section="price" />);
 }
 const percentBox = () => screen.getByLabelText('Discount percentage');
 

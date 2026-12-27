@@ -79,7 +79,7 @@ describe('CheckinsService', () => {
     it('still refuses an unpaid guest when the room is not READY', async () => {
       repository.findReservation.mockResolvedValue({ id: 'res1', status: 'PENDING', room_id: 'rm1', ...STAY_DAYS } as any);
       repository.findRoom.mockResolvedValue({ id: 'rm1', status: 'AVAILABLE', housekeeping_status: 'DIRTY' } as any);
-      await expect(service.checkIn(dto, meta)).rejects.toThrow('not ready');
+      await expect(service.checkIn(dto, meta)).rejects.toThrow('isn’t ready yet');
       expect(repository.checkIn).not.toHaveBeenCalled();
     });
 
@@ -93,7 +93,7 @@ describe('CheckinsService', () => {
     it('throws 409 when the room is not READY (housekeeping)', async () => {
       repository.findReservation.mockResolvedValue({ id: 'res1', status: 'CONFIRMED', room_id: 'rm1', ...STAY_DAYS } as any);
       repository.findRoom.mockResolvedValue({ id: 'rm1', status: 'AVAILABLE', housekeeping_status: 'DIRTY' } as any);
-      await expect(service.checkIn(dto, meta)).rejects.toThrow('not ready');
+      await expect(service.checkIn(dto, meta)).rejects.toThrow('isn’t ready yet');
       expect(repository.checkIn).not.toHaveBeenCalled();
     });
 

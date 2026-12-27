@@ -28,6 +28,15 @@ export const NON_EXPORT_SOURCES = ['BOOKING_COM'] as const;
 // so subscribers update the same event rather than duplicating it.
 export const icalUid = (reservationId: string): string => `${reservationId}@lsp.lifestyle`;
 
+// (Review 2026-12) A closed unit was never published, so Booking.com went on selling it. Its own
+// ids, so a closure can never be mistaken for a booking.
+export const icalClosureUid = (kind: 'closed' | 'repair' | 'hold' | 'in-house', id: string): string =>
+  `${kind}-${id}@lsp.lifestyle`;
+
+// How far ahead a unit that is off sale with no end date is published as busy. A feed needs an
+// end; two years is past anything Booking.com sells, and it rolls forward with every fetch.
+export const OPEN_CLOSURE_DAYS = 730;
+
 // All an OTA-readable feed is allowed to reveal about an occupied night. Never a guest
 // name or any PII — the feed URL is effectively public to whoever holds the token.
 export const BUSY_SUMMARY = 'Not available';

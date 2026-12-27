@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ReservationsService } from './reservations.service.js';
-import { ReservationStatusEnum, ReservationSourceEnum, SetDiscountSchema, CalendarQuerySchema, MovePreviewQuerySchema } from './reservations.types.js';
+import { ReservationStatusEnum, ReservationSourceEnum, SetDiscountSchema, CalendarQuerySchema, MovePreviewQuerySchema, FreeUnitsQuerySchema } from './reservations.types.js';
 import type { CreateReservationDTO, UpdateReservationDTO, ClaimOtaBookingDTO, MarkPaidDTO, ConfirmReservationDTO } from './reservations.types.js';
 import { AppError } from '../../core/errors/AppError.js';
 import { parsePageQuery } from '../../core/http/pagination.js';
@@ -68,6 +68,16 @@ export class ReservationsController {
       const parsed = MovePreviewQuerySchema.safeParse(req.query);
       if (!parsed.success) throw AppError.badRequest(parsed.error.issues[0]?.message ?? 'Choose the new unit or dates.');
       res.json(await this.service.previewMove(req.params.id as string, parsed.data, req.activePropertyId as string, req.user?.role === 'admin'));
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getFreeUnits = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = FreeUnitsQuerySchema.safeParse(req.query);
+      if (!parsed.success) throw AppError.badRequest(parsed.error.issues[0]?.message ?? 'Choose the dates.');
+      res.json(await this.service.freeUnits(parsed.data, req.activePropertyId as string));
     } catch (err) {
       next(err);
     }

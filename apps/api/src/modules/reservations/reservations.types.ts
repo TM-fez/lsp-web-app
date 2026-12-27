@@ -128,6 +128,8 @@ export interface ReservationListRow extends ReservationRow {
   // CRM display names for the two optional booking contacts (A4).
   booking_coordinator_name: string | null;
   billing_contact_name: string | null;
+  /** The live check-in, so the booking itself can offer Check out. By-id reads only. */
+  occupancy_id?: string | null;
 }
 
 /**
@@ -276,6 +278,50 @@ export const MovePreviewQuerySchema = z.object({
   check_out_date: DayString.optional(),
 });
 export type MovePreviewQueryDTO = z.infer<typeof MovePreviewQuerySchema>;
+
+/** (Review 2026-12) The money side of a check-out — see ReservationsService.checkoutMoney. Thebe. */
+export interface CheckoutMoney {
+  currency: string;
+  /** Still owed as the booking stands. */
+  outstanding: number;
+  /** What the nights past the booking come to; null when there are none or they can't be billed. */
+  extra_amount: number | null;
+  /** What would be owed once those nights are billed. */
+  outstanding_with_extra: number | null;
+  /** Why the extra nights can't be billed (another booking is on them, no price…). */
+  extra_problem: string | null;
+}
+
+/** (Desk) GET /reservations/free-units — what can be booked for these nights, and for how much. */
+export const FreeUnitsQuerySchema = z
+  .object({ check_in_date: DayString, check_out_date: DayString })
+  .refine((d) => d.check_in_date < d.check_out_date, {
+    message: 'Check-out date must be after check-in date',
+    path: ['check_out_date'],
+  })
+  .refine((d) => withinStayLimit(new Date(d.check_in_date), new Date(d.check_out_date)), {
+    message: STAY_TOO_LONG_MESSAGE,
+    path: ['check_out_date'],
+  });
+export type FreeUnitsQueryDTO = z.infer<typeof FreeUnitsQuerySchema>;
+
+export interface FreeUnit {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  capacity: number;
+  building_name: string | null;
+  housekeeping_status: string;
+  /** Thebe, VAT included, at today's rates. Null when the unit type has no active rate plan. */
+  total_amount: number | null;
+}
+
+export interface FreeUnits {
+  nights: number;
+  currency: string;
+  units: FreeUnit[];
+}
 
 export interface MovePreview {
   /** False with a plain-English `reason` when the move would be refused. */

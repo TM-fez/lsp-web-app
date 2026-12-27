@@ -18,7 +18,6 @@ vi.mock('./GuestPicker', () => ({ GuestPicker: () => <div data-testid="guest-pic
 const idle = { mutateAsync: vi.fn(), isPending: false };
 
 vi.mock('./hooks', () => ({
-  useCreateReservation: () => idle,
   useUpdateReservation: () => idle,
   useCancelReservation: () => idle,
   useRemoveReservation: () => idle,
@@ -28,7 +27,6 @@ vi.mock('./hooks', () => ({
   useClaimOtaBooking: () => idle,
   useMarkPaid: () => idle,
   useMarkNoShow: () => ({ mutateAsync: noShowMutate, isPending: false }),
-  useAvailability: () => ({ data: undefined, isFetching: false }),
   useReservationPricing: () => ({ isLoading: false, data: undefined }),
   // Folio (migration 067): the drawer reads a booking's money separately from its
   // status now, because CONFIRMED no longer implies paid.
@@ -81,15 +79,15 @@ describe('ReservationFormDrawer — no-show', () => {
 
   it('offers the action once the arrival day has passed', () => {
     open();
-    expect(screen.getByText('Mark as no-show')).toBeInTheDocument();
+    expect(screen.getByText('Guest didn’t arrive')).toBeInTheDocument();
   });
 
   it('confirms first, then records it', async () => {
     open();
-    fireEvent.click(screen.getByText('Mark as no-show'));
+    fireEvent.click(screen.getByText('Guest didn’t arrive'));
     expect(noShowMutate).not.toHaveBeenCalled();          // one click is not enough
 
-    fireEvent.click(screen.getByRole('button', { name: /No-show/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'No-show' }));
     await waitFor(() => expect(noShowMutate).toHaveBeenCalledWith('res-c'));
   });
 
@@ -97,11 +95,11 @@ describe('ReservationFormDrawer — no-show', () => {
   // and the server refuses it, so the button must not be there to press.
   it('is hidden for a guest who is not due yet', () => {
     open({ ...(booking as object), check_in_date: '2099-01-01', check_out_date: '2099-01-03' });
-    expect(screen.queryByText('Mark as no-show')).not.toBeInTheDocument();
+    expect(screen.queryByText('Guest didn’t arrive')).not.toBeInTheDocument();
   });
 
   it('is hidden for a booking that is still pending', () => {
     open({ ...(booking as object), status: 'PENDING' });
-    expect(screen.queryByText('Mark as no-show')).not.toBeInTheDocument();
+    expect(screen.queryByText('Guest didn’t arrive')).not.toBeInTheDocument();
   });
 });

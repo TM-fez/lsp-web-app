@@ -33,6 +33,11 @@ export async function listWorkOrders(params?: WorkOrderListParams): Promise<Pagi
   return data;
 }
 
+export async function getWorkOrder(id: string): Promise<WorkOrder> {
+  const { data } = await api.get<WorkOrder>(`/maintenance/${id}`);
+  return data;
+}
+
 export async function createWorkOrder(input: CreateWorkOrderInput): Promise<WorkOrder> {
   const { data } = await api.post<WorkOrder>('/maintenance', input);
   return data;

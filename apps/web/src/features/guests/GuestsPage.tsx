@@ -10,7 +10,8 @@ import { useAuthStore } from '@/store/auth';
 import { useGuests } from './hooks';
 import { GuestFormDrawer } from './GuestFormDrawer';
 import { SegmentMembers } from '@/features/marketing/SegmentMembers';
-import type { Contact, ContactType, SegmentKey } from '@/types';
+import { useDeskPanels } from '@/features/desk/panels';
+import type { ContactType, SegmentKey } from '@/types';
 
 // Mirrors the labels the marketing service returns, so a segment reads the same on both
 // screens. 'past' exists because migrated guests have a stay count but no dates — see
@@ -32,15 +33,14 @@ const fmtDate = (s: string) => {
 export function GuestsPage() {
   const hasPerm = useAuthStore((s) => s.hasPerm);
   const canCreate = hasPerm('crm.contacts.create');
-  const canDelete = hasPerm('crm.contacts.delete');
 
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | ContactType>('ALL');
   const [sort, setSort] = useState<'recent' | 'stays'>('recent');
   const [segment, setSegment] = useState<SegmentKey | 'ALL'>('ALL');
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editing, setEditing] = useState<Contact | null>(null);
+  const [adding, setAdding] = useState(false);
+  const { openGuest } = useDeskPanels();
 
   // Debounce the search box so we hit the API at most ~3x/second while typing.
   useEffect(() => {
@@ -70,14 +70,7 @@ export function GuestsPage() {
       ? `${total} match${total === 1 ? '' : 'es'}`
       : `${total} guest${total === 1 ? '' : 's'} in the directory`;
 
-  function openCreate() {
-    setEditing(null);
-    setDrawerOpen(true);
-  }
-  function openEdit(guest: Contact) {
-    setEditing(guest);
-    setDrawerOpen(true);
-  }
+  const openCreate = () => setAdding(true);
 
   return (
     <div className="flex flex-col gap-6">
@@ -178,7 +171,7 @@ export function GuestsPage() {
             {guests.map((guest) => (
               <button
                 key={guest.id}
-                onClick={() => openEdit(guest)}
+                onClick={() => openGuest(guest.id)}
                 className="group relative flex w-full items-center gap-5 overflow-hidden border-b border-line py-4 text-left"
               >
                 <div className="absolute inset-0 origin-bottom scale-y-0 bg-forest transition-transform duration-500 ease-[cubic-bezier(.19,1,.22,1)] group-hover:scale-y-100" />
@@ -228,7 +221,7 @@ export function GuestsPage() {
         </div>
       )}
 
-      <GuestFormDrawer open={drawerOpen} onOpenChange={setDrawerOpen} guest={editing} canDelete={canDelete} />
+      <GuestFormDrawer open={adding} onOpenChange={setAdding} />
     </div>
   );
 }

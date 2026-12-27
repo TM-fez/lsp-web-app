@@ -6,7 +6,7 @@ import {
   claimOtaBooking,
   cancelReservation,
   removeReservation,
-  checkAvailability,
+  getFreeUnits,
   setDiscount,
   approveDiscount,
   removeDiscount,
@@ -48,7 +48,7 @@ export function useCreateReservation() {
   return useMutation({
     mutationFn: (input: CreateReservationInput) => createReservation(input),
     onSuccess: () => {
-      toast.success('Reservation created — pending payment');
+      toast.success('Booked — the unit is held');
       invalidate();
     },
     onError: (e) => toast.error(errMessage(e)),
@@ -238,14 +238,15 @@ export function useReservationPricing(id: string | undefined, enabled: boolean) 
   });
 }
 
-/** Live availability check for the create flow (server excludes self on edit). */
-export function useAvailability(
-  params: { room_id: string; check_in_date: string; check_out_date: string },
-  enabled: boolean,
-) {
-  return useQuery<boolean>({
-    queryKey: ['availability', params],
-    queryFn: () => checkAvailability(params),
+/**
+ * Free units and prices for the new-booking form. Under RES_KEY so any booking made meanwhile
+ * refreshes it; never served from an old cache, because "free" goes stale by the minute.
+ */
+export function useFreeUnits(params: { check_in_date: string; check_out_date: string }, enabled: boolean) {
+  return useQuery({
+    queryKey: [...RES_KEY, 'free', params],
+    queryFn: () => getFreeUnits(params),
+    staleTime: 0,
     enabled,
   });
 }

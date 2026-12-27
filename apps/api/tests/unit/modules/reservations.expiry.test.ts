@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   expireStaleWebsiteBookings,
+  expiredRequestEmail,
   type ExpiryDeps,
   type StaleWebsiteBooking,
 } from '../../../src/modules/reservations/reservations.expiry.js';
@@ -9,6 +10,7 @@ const booking = (over: Partial<StaleWebsiteBooking> = {}): StaleWebsiteBooking =
   id: 'res-1',
   room_name: 'B1',
   guest_name: 'Thabo M',
+  guest_email: 'thabo@example.test',
   property_id: 'prop-1',
   check_in_date: new Date(2026, 6, 10),
   check_out_date: new Date(2026, 6, 12),
@@ -21,6 +23,7 @@ function makeDeps(stale: StaleWebsiteBooking[], over: Partial<ExpiryDeps> = {}):
     cancel: vi.fn().mockResolvedValue(true),
     systemActorId: vi.fn().mockResolvedValue('actor-1'),
     notify: vi.fn().mockResolvedValue(1),
+    emailGuest: vi.fn().mockResolvedValue(true),
     ...over,
   };
 }
@@ -85,5 +88,27 @@ describe('expireStaleWebsiteBookings', () => {
     const payload = (deps.notify as ReturnType<typeof vi.fn>).mock.calls[0]![1];
     expect(payload.body).toContain('2026-07-10 → 2026-07-12');
     expect(payload.body).toContain('Thabo M');
+  });
+
+  // (Review 2026-12) The website said "You're booked" and nobody told the guest it had lapsed.
+  it('emails the guest, and tells staff whether they were reached', async () => {
+    const told = makeDeps([booking()]);
+    await expireStaleWebsiteBookings(told, 24);
+    expect(told.emailGuest).toHaveBeenCalledWith(expect.objectContaining({ id: 'res-1' }));
+    expect(vi.mocked(told.notify).mock.calls[0]![1].body).toContain('has been emailed');
+
+    const failed = makeDeps([booking(), booking({ id: 'res-2' })], { emailGuest: vi.fn().mockRejectedValue(new Error('down')) });
+    expect(await expireStaleWebsiteBookings(failed, 24)).toBe(2); // a dead mail server never stops the sweep
+    expect(vi.mocked(failed.notify).mock.calls[0]![1].body).toContain('NOT been told');
+  });
+
+  it('does not email a guest whose booking was confirmed in the meantime', async () => {
+    const deps = makeDeps([booking()], { cancel: vi.fn().mockResolvedValue(false) });
+    await expireStaleWebsiteBookings(deps, 24);
+    expect(deps.emailGuest).not.toHaveBeenCalled();
+  });
+
+  it('escapes what the guest typed', () => {
+    expect(expiredRequestEmail(booking({ guest_name: '<b>x</b>' })).html).not.toContain('<b>x</b>');
   });
 });

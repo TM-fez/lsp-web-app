@@ -1,17 +1,17 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReactElement } from 'react';
 import { useAuthStore } from '@/store/auth';
 import { ROLE_PERMISSIONS, ROLES } from '@/test/rolePermissions';
 
-// The shell's chrome and the cockpit are not what is under test — only who gets the page.
-vi.mock('@/components/layout/Sidebar', () => ({ Sidebar: () => null }));
-vi.mock('@/components/layout/Topbar', () => ({ Topbar: () => null }));
-vi.mock('@/features/cockpit/CockpitPage', () => ({ CockpitPage: () => <p>the cockpit</p> }));
+// The shell's chrome and the Today screen are not what is under test — only who gets the page.
+vi.mock('@/components/layout/PropertySwitcher', () => ({ PropertySwitcher: () => null }));
+vi.mock('@/components/layout/NotificationBell', () => ({ NotificationBell: () => null }));
+vi.mock('@/features/desk/TodayPage', () => ({ TodayPage: () => <p>the today screen</p> }));
 
 import { router } from './index';
-import { AppShell } from '@/components/layout/AppShell';
+import { DeskShell } from '@/features/desk/DeskShell';
 import { RouteGuard } from '@/components/layout/RouteGuard';
 import { HomeRoute } from './HomeRoute';
 import { permForPath } from '@/components/layout/nav';
@@ -22,10 +22,10 @@ import { permForPath } from '@/components/layout/nav';
  * refuses their data; this proves the SCREEN says so too, for every route and every role:
  *   1. every route in router/index.tsx is accounted for below (a new route fails this test
  *      until someone decides what it needs);
- *   2. every signed-in route is wrapped by a RouteGuard (directly, or via the AppShell);
+ *   2. every signed-in route is wrapped by a RouteGuard (directly, or via the DeskShell);
  *   3. for every route × role the guard either shows the page or the "no access" page, and
  *      never lets a role into a page whose API it cannot call (an empty shell);
- *   4. a role that can open nothing at all gets the "no access" page at `/`, not the cockpit.
+ *   4. a role that can open nothing at all gets the "no access" page at `/`, not Today.
  *
  * `api` = the permission the page's main request needs on the server (routes.txt / *.routes.ts);
  * null = open to any signed-in user (Settings: your own password).
@@ -35,7 +35,9 @@ const PROTECTED: Record<string, { sample: string; api: string | null }> = {
   '/reports/print': { sample: '/reports/print', api: 'reports.read' },
   '/owners/print': { sample: '/owners/print', api: 'reports.read' },
   '/housekeeping/board': { sample: '/housekeeping/board', api: 'housekeeping.read' },
-  '/reservations': { sample: '/reservations', api: 'reservations.read' },
+  '/bookings': { sample: '/bookings', api: 'reservations.read' },
+  '/bookings/:id': { sample: '/bookings/1', api: 'reservations.read' },
+  '/units': { sample: '/units', api: 'cockpit.read' },
   '/calendar': { sample: '/calendar', api: 'reservations.read' },
   '/leads': { sample: '/leads', api: 'crm.leads.read' },
   '/guests': { sample: '/guests', api: 'crm.contacts.read' },
@@ -43,6 +45,7 @@ const PROTECTED: Record<string, { sample: string; api: string | null }> = {
   '/housekeeping/all': { sample: '/housekeeping/all', api: 'housekeeping.read' },
   '/maintenance': { sample: '/maintenance', api: 'maintenance.read' },
   '/maintenance/all': { sample: '/maintenance/all', api: 'maintenance.read' },
+  '/maintenance/:id': { sample: '/maintenance/1', api: 'maintenance.read' },
   '/properties': { sample: '/properties', api: 'properties.read' },
   '/rooms': { sample: '/rooms', api: 'rooms.read' },
   '/pricing': { sample: '/pricing', api: 'pricing.read' },
@@ -62,7 +65,9 @@ const PROTECTED: Record<string, { sample: string; api: string | null }> = {
 };
 // '/' is handled by HomeRoute (section 4). Pages that open to the public or just redirect:
 const PUBLIC = ['/login', '/stay', '/stay/manage', '/stay/checkin', '/enquire'];
-const REDIRECTS = ['/owner-statements', '*'];
+const REDIRECTS = [
+  '/owner-statements', '/reservations', '/reservations/:id', '/desk', '/desk/bookings', '/desk/units', '/desk/guests', '*',
+];
 // Properties is deliberately stricter than its API: reading the list is open to many roles
 // (the picker), but the setup SCREEN is admin work (properties.update).
 const STRICTER_THAN_API = new Set(['/properties']);
@@ -99,22 +104,22 @@ describe('every route is accounted for', () => {
     expect(Object.keys(PROTECTED).filter((p) => !present.has(p))).toEqual([]);
   });
 
-  it('wraps every signed-in page in a RouteGuard, directly or through the AppShell', () => {
+  it('wraps every signed-in page in a RouteGuard, directly or through the DeskShell', () => {
     const unguarded = all
       .filter((l) => l.path in PROTECTED)
-      .filter((l) => l.element.type !== RouteGuard && !l.layouts.some((x) => x.type === AppShell))
+      .filter((l) => l.element.type !== RouteGuard && !l.layouts.some((x) => x.type === DeskShell))
       .map((l) => l.path);
     expect(unguarded).toEqual([]);
   });
 });
 
-describe('the AppShell guards what it frames', () => {
+describe('the DeskShell guards what it frames', () => {
   it('shows "no access" instead of the page inside the shell', () => {
     signIn('housekeeping');
     render(
       <MemoryRouter initialEntries={['/payroll']}>
         <Routes>
-          <Route element={<AppShell />}>
+          <Route element={<DeskShell />}>
             <Route path="/payroll" element={<p>payroll page</p>} />
           </Route>
         </Routes>
@@ -122,6 +127,25 @@ describe('the AppShell guards what it frames', () => {
     );
     expect(screen.getByText('You don’t have access to this page')).toBeInTheDocument();
     expect(screen.queryByText('payroll page')).not.toBeInTheDocument();
+  });
+});
+
+describe('the menu', () => {
+  it('gives a cleaner Today and Units, with only the tabs they can open', () => {
+    signIn('housekeeping');
+    render(
+      <MemoryRouter initialEntries={['/housekeeping']}>
+        <Routes>
+          <Route element={<DeskShell />}>
+            <Route path="/housekeeping" element={<p>cleaning page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const names = (label: string) => within(screen.getAllByRole('navigation', { name: label })[0]!).getAllByRole('link').map((a) => a.textContent);
+    expect(names('Main')).toEqual(['Today', 'Units']);
+    expect(names('Units')).toEqual(['All units', 'Cleaning', 'Unit details']);
+    expect(screen.getByRole('link', { name: 'My account' })).toHaveAttribute('href', '/settings');
   });
 });
 
@@ -149,7 +173,7 @@ describe.each(ROLES)('role %s', (role) => {
 });
 
 describe('the home route', () => {
-  it.each(ROLES)('%s lands on the cockpit or a page of their own — never a blank shell', (role) => {
+  it.each(ROLES)('%s lands on Today or a page of their own — never a blank shell', (role) => {
     signIn(role);
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -160,13 +184,13 @@ describe('the home route', () => {
       </MemoryRouter>
     );
     const hasCockpit = ROLE_PERMISSIONS[role]!.includes('cockpit.read');
-    expect(screen.getByText(hasCockpit ? 'the cockpit' : 'redirected')).toBeInTheDocument();
+    expect(screen.getByText(hasCockpit ? 'the today screen' : 'redirected')).toBeInTheDocument();
   });
 
-  it('a role that can open nothing at all gets the no-access page, not the cockpit', () => {
+  it('a role that can open nothing at all gets the no-access page, not the today screen', () => {
     signIn('nobody');
     render(<MemoryRouter initialEntries={['/']}><HomeRoute /></MemoryRouter>);
     expect(screen.getByText('You don’t have access to this page')).toBeInTheDocument();
-    expect(screen.queryByText('the cockpit')).not.toBeInTheDocument();
+    expect(screen.queryByText('the today screen')).not.toBeInTheDocument();
   });
 });

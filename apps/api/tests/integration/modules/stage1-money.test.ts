@@ -852,7 +852,7 @@ describe('3. Every flow that creates money owed or received leaves a consistent 
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ status: 'ISSUED', total_amount: STAY });
 
-    await checkins.checkOut(occupancy.id, {} as never, meta());
+    await checkins.checkOut(occupancy.id, { confirm_unpaid: true }, meta());
     open = await openOf(b.id);
     expect(open).toHaveLength(1);                       // not a second one
     expect((await invoicesOf(b.id))).toHaveLength(1);

@@ -1,8 +1,9 @@
 import {
-  useInfiniteQuery, useMutation, useQueryClient, keepPreviousData,
+  useInfiniteQuery, useMutation, useQuery, useQueryClient, keepPreviousData,
 } from '@tanstack/react-query';
 import {
   listGuests,
+  getGuest,
   GUEST_LIST_LIMIT,
   createGuest,
   updateGuest,
@@ -32,6 +33,15 @@ export function useGuests(params: GuestListParams) {
       pages.length * GUEST_LIST_LIMIT < last.total ? pages.length + 1 : undefined,
     // Keep the current rows visible while a new search/filter query loads.
     placeholderData: keepPreviousData,
+  });
+}
+
+/** One guest by id — under GUESTS_KEY, so editing a guest refreshes an open card too. */
+export function useGuest(id: string | undefined) {
+  return useQuery({
+    queryKey: [...GUESTS_KEY, 'one', id],
+    queryFn: () => getGuest(id!),
+    enabled: !!id,
   });
 }
 

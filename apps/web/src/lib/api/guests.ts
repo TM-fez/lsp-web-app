@@ -38,6 +38,12 @@ export async function listGuests(
   return data;
 }
 
+/** One guest by id (Desk — a guest's card opens from any booking or search). */
+export async function getGuest(id: string): Promise<Contact> {
+  const { data } = await api.get<Contact>(`/contacts/${id}`);
+  return data;
+}
+
 /** `replayed` — the server answered from an earlier identical request; nothing new was saved. */
 export async function createGuest(
   input: CreateGuestInput,

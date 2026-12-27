@@ -5,6 +5,8 @@ import type { Database } from '../../db/types.js';
 import { notifications as sharedNotifications } from '../notifications/notifications.routes.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import { reconcileReceivable } from '../invoices/invoices.receivable.js';
+import { sendEmail, isEmailConfigured } from '../../core/email/email.service.js';
+import { logger } from '../../core/logger.js';
 import { websiteHoldHours } from '../../core/settings/appSettings.js';
 
 /**
@@ -25,6 +27,7 @@ export interface StaleWebsiteBooking {
   id: string;
   room_name: string;
   guest_name: string;
+  guest_email: string | null;
   property_id: string;
   check_in_date: Date;
   check_out_date: Date;
@@ -41,6 +44,8 @@ export interface ExpiryDeps {
   /** The actor cancellations are attributed to (same rule as website bookings). */
   systemActorId(): Promise<string>;
   notify: NotificationsService['notify'];
+  /** Tell the guest their request lapsed. Resolves false when there is nobody / no way to tell. */
+  emailGuest(booking: StaleWebsiteBooking): Promise<boolean>;
 }
 
 // Date-only columns come back from node-postgres as a JS Date at LOCAL midnight, so
@@ -49,6 +54,25 @@ function fmtDay(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** What the guest reads when their website request lapses. */
+export function expiredRequestEmail(b: StaleWebsiteBooking): { subject: string; html: string } {
+  const code = `LSP-${b.id.slice(0, 6).toUpperCase()}`;
+  return {
+    subject: `Your booking request was not confirmed — ${code}`,
+    html:
+      `<p>Dear ${escapeHtml(b.guest_name)},</p>` +
+      `<p>We’re sorry — we were not able to confirm your booking request <b>${code}</b> in time, so it has been cancelled:</p>` +
+      `<ul><li>Unit: ${escapeHtml(b.room_name)}</li>` +
+      `<li>Stay: ${fmtDay(b.check_in_date)} → ${fmtDay(b.check_out_date)}</li></ul>` +
+      `<p><b>Please don’t travel on this booking.</b> If you would still like to stay with us, call or WhatsApp ` +
+      `the front desk on +267 755 28644 or +267 754 36985 and we will gladly help.</p>` +
+      `<p>Lifestyle Apartments, Gaborone</p>`,
+  };
 }
 
 /** Expire every stale website booking once. Returns how many were cancelled. */
@@ -73,6 +97,16 @@ export async function expireStaleWebsiteBookings(
     if (!cancelled) continue;
     expired++;
 
+    // (Review 2026-12) The guest was never told: the website said "You're booked" and the only
+    // notice of the cancellation went to staff, so a guest could arrive to no room. An email
+    // that fails must not stop the sweep — staff are told either way, and told which it was.
+    let guestTold = false;
+    try {
+      guestTold = await deps.emailGuest(b);
+    } catch (err) {
+      logger.error({ err, reservationId: b.id }, '[website expiry] could not email the guest');
+    }
+
     await deps.notify(
       { propertyId: b.property_id },
       {
@@ -81,7 +115,10 @@ export async function expireStaleWebsiteBookings(
         body:
           `${b.guest_name}'s unconfirmed website booking for ${b.room_name} ` +
           `(${fmtDay(b.check_in_date)} → ${fmtDay(b.check_out_date)}) was auto-cancelled ` +
-          `after ${ttlHours}h. The nights are sellable again — call the guest back if the stay is still wanted.`,
+          `after ${ttlHours}h. The nights are sellable again. ` +
+          (guestTold
+            ? 'The guest has been emailed — call them if the stay is still wanted.'
+            : 'The guest has NOT been told — please call them.'),
         entityType: 'reservations',
         entityId: b.id,
         link: `/reservations/${b.id}`,
@@ -107,6 +144,7 @@ function buildDeps(db: Kysely<Database>, service: NotificationsService): ExpiryD
           'r.id',
           'rm.name as room_name',
           'c.name as guest_name',
+          'c.email as guest_email',
           'b.property_id',
           'r.check_in_date',
           'r.check_out_date',
@@ -163,6 +201,12 @@ function buildDeps(db: Kysely<Database>, service: NotificationsService): ExpiryD
         .executeTakeFirst();
       if (!row) throw new Error('No system user to attribute expired website bookings to');
       return row.id;
+    },
+
+    async emailGuest(b) {
+      if (!b.guest_email || !isEmailConfigured()) return false;
+      await sendEmail({ to: b.guest_email, ...expiredRequestEmail(b) });
+      return true;
     },
 
     notify: (target, payload) => service.notify(target, payload),

@@ -1,3 +1,4 @@
+import { AvailabilityRepository } from '../availability/availability.repository.js';
 import { releaseReservationHolds } from '../holds/holds.release.js';
 import { Kysely, Transaction, sql } from 'kysely';
 import type { Database, ReservationRow, NewReservation, UpdateReservation } from '../../db/types.js';
@@ -9,6 +10,7 @@ import { inTransaction } from '../../core/db/transaction.js';
 import { reconcileReceivable } from '../invoices/invoices.receivable.js';
 import { HousekeepingRepository } from '../housekeeping/housekeeping.repository.js';
 import { repairWindowOverlaps, LIVE_SERIOUS_WINDOW } from '../../core/availability/repairWindows.js';
+import { occupiedTonight } from '../../core/availability/stillInTonight.js';
 import { assertNoCompetingHold } from '../holds/holds.conflicts.js';
 import { assertContactsVisible, type ContactViewer } from '../../core/scope/contactScope.js';
 import type { ReservationFilters, ReservationPaginationOptions, PaginatedReservationResult, ReservationRequestMeta, ReservationListRow, FolioInvoiceLine } from './reservations.types.js';
@@ -79,6 +81,16 @@ export class ReservationsRepository {
         'properties.id as property_id',
         'properties.name as property_name',
       ])
+      .select((eb) =>
+        eb
+          .selectFrom('occupancy')
+          .select('occupancy.id')
+          .whereRef('occupancy.reservation_id', '=', 'reservations.id')
+          .where('occupancy.status', '=', 'CHECKED_IN')
+          .where('occupancy.deleted_at', 'is', null)
+          .limit(1)
+          .as('occupancy_id')
+      )
       .where('reservations.id', '=', id)
       .where('reservations.deleted_at', 'is', null)
       .executeTakeFirst();
@@ -184,7 +196,7 @@ export class ReservationsRepository {
     checkIn: Date,
     checkOut: Date,
     excludeReservationId?: string
-  ): Promise<'CLOSED' | 'REPAIR' | 'BOOKING' | null> {
+  ): Promise<'CLOSED' | 'REPAIR' | 'BOOKING' | 'OVERSTAY' | null> {
     // Rooms are the source of truth: a room must exist, be active, and not be
     // blocked by status (MAINTENANCE / OUT_OF_SERVICE) to accept reservations.
     const room = await this.db
@@ -222,7 +234,14 @@ export class ReservationsRepository {
     }
 
     const { overlap_count } = await query.executeTakeFirstOrThrow();
-    return Number(overlap_count) === 0 ? null : 'BOOKING';
+    if (Number(overlap_count) > 0) return 'BOOKING';
+
+    // (Review 2026-12) A guest past their leaving day but still in the unit. Their booking's
+    // dates have run out, so the overlap check above cannot see them — and tonight was sold
+    // again, by staff and by the public page, on top of someone asleep in there.
+    const overstay = await sql<{ blocked: boolean }>`
+      SELECT ${occupiedTonight(sql`${roomId}::uuid`, checkIn, checkOut, excludeReservationId)} AS blocked`.execute(this.db);
+    return overstay.rows[0]?.blocked ? 'OVERSTAY' : null;
   }
 
   async findPaginated(
@@ -763,6 +782,41 @@ export class ReservationsRepository {
    * on a unit, a repair window, a unit closed, a bare hold), so the board and a booking
    * attempt can never disagree.
    */
+  /**
+   * (Desk) The property's units a NEW booking could take for these nights. Availability's own
+   * search decides, minus units another guest's quote is holding — which POST /reservations
+   * refuses too — so everything offered here can really be booked.
+   */
+  async freeUnits(propertyId: string, from: string, to: string) {
+    const [signals, closures] = await Promise.all([
+      new AvailabilityRepository(this.db).findRoomSignals(
+        { checkIn: new Date(from), checkOut: new Date(to) },
+        { minCapacity: 0, propertyId },
+        { page: 1, limit: 1000 },
+        true
+      ),
+      this.calendarClosures(propertyId, from, to),
+    ]);
+    const held = new Set(closures.holds.map((h) => h.room_id));
+    const ids = signals.filter((s) => !held.has(s.id)).map((s) => s.id);
+    if (ids.length === 0) return [];
+    return this.db
+      .selectFrom('rooms')
+      .leftJoin('buildings', 'buildings.id', 'rooms.building_id')
+      .select([
+        'rooms.id',
+        'rooms.code',
+        'rooms.name',
+        'rooms.type',
+        'rooms.capacity',
+        'rooms.housekeeping_status',
+        'buildings.name as building_name',
+      ])
+      .where('rooms.id', 'in', ids)
+      .orderBy('rooms.code')
+      .execute();
+  }
+
   async calendarUnits(propertyId: string) {
     return this.db
       .selectFrom('rooms')

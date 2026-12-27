@@ -17,10 +17,29 @@ export const CreateCheckInSchema = z.object({
 export const CheckOutSchema = z.object({
   checked_out_at: z.coerce.date().optional(),
   notes: z.string().nullable().optional(),
+  // (Review 2026-12) The answers to the check-out questions (see CheckinsService.checkOut):
+  // bill the nights stayed past the booking, or let them go; and "yes, they still owe money".
+  extra_nights: z.enum(['CHARGE', 'WAIVE']).optional(),
+  confirm_unpaid: z.boolean().optional(),
 });
 
 export type CreateCheckInDTO = z.infer<typeof CreateCheckInSchema>;
 export type CheckOutDTO = z.infer<typeof CheckOutSchema>;
+
+/** (Review 2026-12) What the desk should know before checking a guest out. Money in thebe. */
+export interface CheckoutPreview {
+  /** The booking's leaving day, and the day being checked out (YYYY-MM-DD, Gaborone). */
+  due_day: string;
+  checkout_day: string;
+  /** Nights stayed past the booking / nights booked but not used. At most one is above zero. */
+  nights_over: number;
+  nights_unused: number;
+  currency: string;
+  outstanding: number;
+  extra_amount: number | null;
+  outstanding_with_extra: number | null;
+  extra_problem: string | null;
+}
 
 export interface OccupancyFilters {
   // H5: restrict to one property via the entity's room -> building chain.

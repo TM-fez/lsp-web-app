@@ -368,8 +368,8 @@ function ConfirmationView({ confirmation: c, onReset }: { confirmation: BookingC
       <div className="overflow-hidden rounded-lg border border-line bg-white">
         <div className="bg-forest px-7 py-8 text-center text-cream">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-cream"><span className="font-display text-2xl text-forest">✓</span></div>
-          <div className="font-display text-2xl">You’re booked, {c.guest_name.split(' ')[0]}.</div>
-          <div className="mt-1 text-[11px] tracking-[0.2em] text-cream/70">CONFIRMATION {c.confirmation_code}</div>
+          <div className="font-display text-2xl">Request received, {c.guest_name.split(' ')[0]}.</div>
+          <div className="mt-1 text-[11px] tracking-[0.2em] text-cream/70">REFERENCE {c.confirmation_code}</div>
         </div>
         <div className="p-6">
           <div className="font-display text-lg text-ink">{c.unit_name}</div>
@@ -384,7 +384,7 @@ function ConfirmationView({ confirmation: c, onReset }: { confirmation: BookingC
               <div className="flex items-center justify-between py-1"><span className="font-medium text-ink">Deposit on arrival</span><span className="font-medium text-terra">{formatMoney(p.deposit_amount, p.currency)}</span></div>
             </div>
           )}
-          <div className="mt-4 rounded-md bg-cream-2 px-3 py-2.5 text-xs leading-relaxed text-muted">We’ve emailed your confirmation. Our team will be in touch to finalise your arrival. No payment was taken online.</div>
+          <div className="mt-4 rounded-md bg-cream-2 px-3 py-2.5 text-xs leading-relaxed text-muted"><strong className="text-ink">This isn’t confirmed yet.</strong> Our team will contact you to confirm it — please don’t travel until they have. Keep your reference; if you don’t hear from us, call the front desk. No payment was taken online.</div>
           <Button variant="outline" className="mt-4 w-full" onClick={onReset}>Book another stay</Button>
         </div>
       </div>
