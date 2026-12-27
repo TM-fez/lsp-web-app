@@ -20,6 +20,7 @@ function setup(over: Partial<Record<string, unknown>> = {}) {
     earnedByMonth: vi.fn(async () => [
       { month: '2026-09', amount: 100_000, tax: 12_280, reconstructed: 25_000 },
     ]),
+    earnedBySource: vi.fn(async () => []),
     earnedByProperty: vi.fn(async () => [
       { property_id: 'p1', property_name: 'Village', amount: 100_000, tax: 12_280, reconstructed: 25_000 },
     ]),

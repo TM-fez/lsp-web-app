@@ -90,7 +90,7 @@ describe('ReservationFormDrawer — no-show', () => {
     fireEvent.click(screen.getByText('Guest didn’t arrive'));
     expect(noShowMutate).not.toHaveBeenCalled();          // one click is not enough
 
-    fireEvent.click(screen.getByRole('button', { name: 'No-show' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, they never came' }));
     await waitFor(() => expect(noShowMutate).toHaveBeenCalledWith('res-c'));
   });
 

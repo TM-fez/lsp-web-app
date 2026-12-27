@@ -196,7 +196,7 @@ export class ReportsService {
     const [
       cashMonth, earnedMonth, maintMonth, opexMonth,
       cashProp, earnedProp, maintProp, opexProp,
-      occProp, roomCounts, vatTotal, unrecognised,
+      occProp, roomCounts, vatTotal, unrecognised, sources,
     ] = await Promise.all([
       this.repo.revenueByMonth(w),
       this.repo.earnedByMonth(w),
@@ -210,6 +210,7 @@ export class ReportsService {
       this.repo.roomCountByProperty(w.propertyId, w.accessiblePropertyIds),
       this.repo.vatOutput(w),
       accrual ? this.repo.unrecognisedStays(w) : Promise.resolve(0),
+      this.repo.earnedBySource(w),
     ]);
 
     // Both bases are fetched either way — they are two cheap aggregates, and the
@@ -312,6 +313,7 @@ export class ReportsService {
       },
       monthly,
       by_property,
+      by_source: sources.map((r) => ({ source: r.source, stays: num(r.stays), nights: num(r.nights), revenue: num(r.amount) })),
       scope_note: null, // the controller fills this in for callers who cannot see every property
     };
   }

@@ -15,3 +15,4 @@ Chronological log of notable repo work (docs, deploys, handoffs). One line per e
 2026-10-05 | Claude | R6 should-fix (paging tiebreak, replay toast, cancelled-with-money delete, repair overlap question) | fix/r6-b-should-fix | PR open (#149)
 2026-10-05 | Claude | R6 phone width (invoices cards, today rail, reservations dates, rooms actions) | fix/r6-c-phone | PR open (#150)
 2026-10-05 | Claude | R6 low (property clock, unique contact email 089, member paging, revenue race, future checkout, VAT by basis, repair bounds, UI polish) | fix/r6-d-low | PR open
+2026-12-27 | Claude | stays look after themselves, cash, overrides, two-step login, source report, security checks (091) | ccr-5dd36787-pe3vqm | PR open

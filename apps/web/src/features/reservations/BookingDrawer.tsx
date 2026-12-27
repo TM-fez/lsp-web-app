@@ -501,7 +501,7 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
             )}
             {showUndo && (
               <ActionButton active={section === 'undo'} onClick={() => toggle('undo')}>
-                Undo — put it back
+                Undo
               </ActionButton>
             )}
             {showCharge && (
@@ -564,10 +564,12 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
               question={
                 reservation.closed_how === 'NIGHT_CHECK'
                   ? 'The night check closed this because nobody answered. Put the booking back as it was?'
-                  : 'Put this booking back as it was before it was closed?'
+                  : reservation.closed_how === 'PAST_STAY'
+                    ? 'Undo this? A booking that was already here goes back to how it was; one typed in as a past stay is cancelled.'
+                    : 'Put this booking back as it was before it was closed?'
               }
               no="Leave it"
-              yes="Yes, put it back"
+              yes="Yes, undo it"
               busy={undo.isPending}
               onNo={() => setSection(null)}
               onYes={() => undo.mutate(reservation.id, { onSuccess: () => setSection(null) })}
@@ -1043,7 +1045,7 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
             <AskFirst
               question="Record that nobody arrived? The nights are free to sell again. You can undo this for 7 days."
               no="Keep"
-              yes="No-show"
+              yes="Yes, they never came"
               busy={busy}
               onNo={() => setSection(null)}
               onYes={doNoShow}

@@ -402,10 +402,19 @@ export interface PropertyPnl {
   net: number;
   occupancy_pct: number | null;
 }
+/** (091) Earned revenue (before VAT) by how the booking came in. */
+export interface SourceRevenue {
+  source: ReservationSource;
+  stays: number;
+  nights: number;
+  revenue: number;
+}
+
 export interface ReportsResponse {
   summary: PnlSummary;
   monthly: MonthlyPoint[];
   by_property: PropertyPnl[];
+  by_source?: SourceRevenue[];
   /**
    * Set when the figures leave out company-level (no-property) costs because the caller can
    * only see some properties. Null for people who can see every property. Round 4 / H10.

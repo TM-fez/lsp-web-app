@@ -74,11 +74,11 @@ describe('a booking — past stays, extras and money decisions', () => {
   it('offers undo only when the server says it is still allowed', async () => {
     bill.undo = { until: todayISO(-1), allowed: false };
     open('reception', { status: 'NO_SHOW', closed_how: 'NIGHT_CHECK' });
-    expect(button('Undo — put it back')).toBeNull();
+    expect(button('Undo')).toBeNull();
     bill.undo = { until: todayISO(3), allowed: true };
     open('reception', { status: 'NO_SHOW', closed_how: 'NIGHT_CHECK' });
-    await userEvent.click(button('Undo — put it back')!);
-    await userEvent.click(button('Yes, put it back')!);
+    await userEvent.click(button('Undo')!);
+    await userEvent.click(button('Yes, undo it')!);
     expect(m.undo!.mutate).toHaveBeenCalledWith('r1', expect.anything());
   });
 

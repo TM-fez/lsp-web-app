@@ -15,6 +15,7 @@ export interface RepoWindow {
 interface MonthAmount { month: string; amount: string | number | null }
 interface EarnedRow extends MonthAmount { tax: string | number | null; reconstructed: string | number | null }
 interface PropAmount { property_id: string | null; property_name: string | null; amount: string | number | null }
+interface SourceRow { source: string; stays: string | number; nights: string | number; amount: string | number | null }
 interface EarnedPropRow extends PropAmount { tax: string | number | null; reconstructed: string | number | null }
 
 // Property filters, safely parameterised: an optional "AND p.id = …" (a picked
@@ -184,6 +185,31 @@ export class ReportsRepository {
         AND rr.stay_date <  ${w.toExcl}::date
         ${byProp(w.propertyId, w.accessiblePropertyIds)}
       GROUP BY 1, 2
+    `.execute(this.db);
+    return r.rows;
+  }
+
+  /**
+   * (091) Where the business came from — direct, website, Booking.com… — from the same earned
+   * nights as the rest of the P&L, so the sources add up to its earned revenue and a cancelled
+   * booking never counts for its channel.
+   */
+  async earnedBySource(w: RepoWindow): Promise<SourceRow[]> {
+    const r = await sql<SourceRow>`
+      SELECT res.source,
+             COUNT(DISTINCT rr.reservation_id) AS stays,
+             COUNT(DISTINCT (rr.reservation_id, rr.stay_date)) AS nights,
+             SUM(rr.amount - rr.tax_amount) AS amount
+      FROM revenue_recognition rr
+      JOIN reservations res ON res.id = rr.reservation_id
+      JOIN rooms rm ON rm.id = rr.room_id
+      LEFT JOIN buildings b ON b.id = rm.building_id
+      LEFT JOIN properties p ON p.id = b.property_id
+      WHERE rr.superseded_at IS NULL
+        AND rr.stay_date >= ${w.from}::date
+        AND rr.stay_date <  ${w.toExcl}::date
+        ${byProp(w.propertyId, w.accessiblePropertyIds)}
+      GROUP BY 1 ORDER BY 4 DESC, 1
     `.execute(this.db);
     return r.rows;
   }

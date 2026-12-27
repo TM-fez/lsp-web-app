@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils/cn';
 import { todayISO } from '@/lib/utils/date';
 import { usePnl, useNudges } from './hooks';
 import { downloadPnlCsv } from './csv';
-import type { AccrualDisclosure, MonthlyPoint, PropertyPnl, RevenueBasis } from '@/types';
+import { sourceLabel } from '@/features/reservations/util';
+import type { AccrualDisclosure, MonthlyPoint, PropertyPnl, RevenueBasis, SourceRevenue } from '@/types';
 import type { Nudge } from '@/lib/api/reports';
 
 // ── palette (matches the editorial theme tokens) ──────────────────────────────
@@ -308,9 +309,41 @@ export function ReportsPage() {
               </table>
             </div>
           </section>
+
+          {!!data.by_source?.length && <WhereFrom rows={data.by_source} />}
         </>
       )}
     </div>
+  );
+}
+
+/** (091) Which door guests come through, by the money their nights earned. */
+function WhereFrom({ rows }: { rows: SourceRevenue[] }) {
+  const total = rows.reduce((sum, r) => sum + r.revenue, 0);
+  return (
+    <section>
+      <h2 className="font-display text-xl text-ink">Where guests come from</h2>
+      <p className="mb-3 text-xs text-muted">Money earned from nights stayed in this period, before VAT.</p>
+      <ul className="rounded-lg border border-line bg-paper px-4">
+        {rows.map((r) => {
+          const share = total > 0 ? Math.round((r.revenue / total) * 100) : 0;
+          return (
+            <li key={r.source} className="border-b border-line py-3 last:border-0">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="text-ink">{sourceLabel(r.source)}</span>
+                <span className="tabnum text-ink" title={fullPula(r.revenue)}>{compactPula(r.revenue)} · {share}%</span>
+              </div>
+              <div className="mt-1.5 h-1.5 rounded-full bg-cream-2">
+                <div className="h-full rounded-full bg-forest" style={{ width: `${share}%` }} />
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {r.stays} stay{r.stays === 1 ? '' : 's'} · {r.nights} night{r.nights === 1 ? '' : 's'}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -165,6 +165,14 @@ describe('Desk · Today', () => {
     expect(checkIn).toHaveBeenCalledWith('q1');
   });
 
+  it('keeps a backlog from burying the day: five, then the rest on request', async () => {
+    asked = Array.from({ length: 7 }, (_, i) => question({ id: `q${i}` }));
+    renderToday();
+    expect(screen.getAllByRole('button', { name: 'They stayed' })).toHaveLength(5);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
+    expect(screen.getAllByRole('button', { name: 'They stayed' })).toHaveLength(7);
+  });
+
   it('reminds someone about the cash in their own hand only', () => {
     cash = { in_hand: [{ user_id: 'someone-else', amount: 99_900 }, { user_id: 'u', amount: 30_000 }] };
     renderToday();

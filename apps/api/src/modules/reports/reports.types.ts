@@ -87,10 +87,19 @@ export interface PropertyPnl {
   occupancy_pct: number | null;  // null where there are no rooms (e.g. company-wide)
 }
 
+/** (091) Earned revenue (before VAT) by how the booking came in. */
+export interface SourceRevenue {
+  source: string;
+  stays: number;
+  nights: number;
+  revenue: number;
+}
+
 export interface ReportsResponse {
   summary: PnlSummary;
   monthly: MonthlyPoint[];
   by_property: PropertyPnl[];
+  by_source: SourceRevenue[];
   /**
    * (Round 4, H10) null for admin and anyone who can see every property. Otherwise a plain-English
    * note that company-level (no-property) costs are excluded from these figures, so a limited

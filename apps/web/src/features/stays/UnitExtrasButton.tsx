@@ -55,7 +55,9 @@ function UnitExtras({ roomId, roomCode, canCharge, canCash, onClose }: ExtrasPro
           <DialogDescription>
             {stay.data
               ? `${stay.data.guest_name} · ${stay.data.in_house ? 'leaves' : 'left'} ${dayLabel(stay.data.check_out_date)}`
-              : 'Finding who this is for…'}
+              : stay.isLoading
+                ? 'Finding who this is for…'
+                : 'For the guest who is here, or has just left.'}
           </DialogDescription>
         </DialogHeader>
         {stay.isLoading ? (
