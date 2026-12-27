@@ -17,6 +17,9 @@ vi.mock('./GuestPicker', () => ({ GuestPicker: () => <div data-testid="guest-pic
 
 const idle = { mutateAsync: vi.fn(), isPending: false };
 
+// (091) Extras, past stays and undo have their own tests (BookingDrawer.stays.test.tsx).
+vi.mock('@/features/stays/hooks', async () => (await import('@/test/staysHooks')).idleStaysHooks);
+
 vi.mock('./hooks', () => ({
   useUpdateReservation: () => idle,
   useCancelReservation: () => idle,
@@ -87,7 +90,7 @@ describe('ReservationFormDrawer — no-show', () => {
     fireEvent.click(screen.getByText('Guest didn’t arrive'));
     expect(noShowMutate).not.toHaveBeenCalled();          // one click is not enough
 
-    fireEvent.click(screen.getByRole('button', { name: 'No-show' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, they never came' }));
     await waitFor(() => expect(noShowMutate).toHaveBeenCalledWith('res-c'));
   });
 
@@ -98,8 +101,9 @@ describe('ReservationFormDrawer — no-show', () => {
     expect(screen.queryByText('Guest didn’t arrive')).not.toBeInTheDocument();
   });
 
-  it('is hidden for a booking that is still pending', () => {
+  // (091) An unconfirmed booking nobody came for is the same answer — it used to sit there for ever.
+  it('is offered for one that was never confirmed too', () => {
     open({ ...(booking as object), status: 'PENDING' });
-    expect(screen.queryByText('Guest didn’t arrive')).not.toBeInTheDocument();
+    expect(screen.getByText('Guest didn’t arrive')).toBeInTheDocument();
   });
 });

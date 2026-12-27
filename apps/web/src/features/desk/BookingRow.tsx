@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { nights, statusLabel, statusTone, sourceLabel } from '@/features/reservations/util';
+import { moneyBadge, nights, sourceLabel, stayStatus } from '@/features/reservations/util';
 import type { Reservation } from '@/types';
 import { useDeskPanels } from './panels';
 import { dayLabel } from './util';
@@ -10,7 +10,8 @@ interface Props {
   booking: Pick<
     Reservation,
     'id' | 'contact_id' | 'guest_name' | 'room_code' | 'room_name' | 'check_in_date' | 'check_out_date' | 'status' | 'source'
-  >;
+  > &
+    Partial<Pick<Reservation, 'folio_total_amount' | 'paid_amount'>>;
   /** Hide the guest's name — on a guest's own card it says nothing new. */
   hideGuest?: boolean;
   /** A button for the one thing this booking needs next (check in, check out…). */
@@ -26,6 +27,8 @@ interface Props {
  */
 export function BookingRow({ booking, hideGuest, action, note }: Props) {
   const { openBooking, openGuest } = useDeskPanels();
+  const status = stayStatus(booking);
+  const money = moneyBadge(booking);
   const n = nights(booking.check_in_date, booking.check_out_date);
   return (
     // The whole line opens the booking for a mouse or a finger; for a keyboard and a screen
@@ -68,7 +71,8 @@ export function BookingRow({ booking, hideGuest, action, note }: Props) {
         {note && <div className="text-[12px] text-terra">{note}</div>}
       </div>
       <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-        <Badge tone={statusTone[booking.status]}>{statusLabel(booking.status)}</Badge>
+        <Badge tone={status.tone}>{status.label}</Badge>
+        {money && <Badge tone={money.tone}>{money.label}</Badge>}
         {action}
       </div>
       <ChevronRight className="h-4 w-4 shrink-0 text-faint transition-transform group-hover:translate-x-0.5" />

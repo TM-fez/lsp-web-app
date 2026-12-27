@@ -22,6 +22,8 @@ import { OperationalCockpitPage } from '@/features/operations/OperationalCockpit
 import { MarketingPage } from '@/features/marketing/MarketingPage';
 import { InvoicesPage } from '@/features/invoices/InvoicesPage';
 import { PaymentsPage } from '@/features/payments/PaymentsPage';
+import { CashPage } from '@/features/cash/CashPage';
+import { OverridesPage } from '@/features/stays/OverridesPage';
 import { InvoiceDocumentPage } from '@/features/invoices/InvoiceDocumentPage';
 import { ReportStatementPage } from '@/features/reports/ReportStatementPage';
 import { OperatingExpensesPage } from '@/features/operating-expenses/OperatingExpensesPage';
@@ -98,6 +100,8 @@ export const router = createBrowserRouter([
               { path: '/marketing', element: <MarketingPage /> },
               { path: '/invoices', element: <InvoicesPage /> },
               { path: '/payments', element: <PaymentsPage /> },
+              { path: '/cash', element: <CashPage /> },
+              { path: '/overrides', element: <OverridesPage /> },
               { path: '/operating-expenses', element: <OperatingExpensesPage /> },
               { path: '/payroll', element: <PayrollPage /> },
               { path: '/finance', element: <FinanceCockpitPage /> },

@@ -56,6 +56,8 @@ const PROTECTED: Record<string, { sample: string; api: string | null }> = {
   '/operations': { sample: '/operations', api: 'reports.read' },
   '/marketing': { sample: '/marketing', api: 'reports.read' },
   '/invoices': { sample: '/invoices', api: 'invoices.read' },
+  '/cash': { sample: '/cash', api: 'cash.take' },
+  '/overrides': { sample: '/overrides', api: 'invoices.read' },
   '/payments': { sample: '/payments', api: 'payments.read' },
   '/operating-expenses': { sample: '/operating-expenses', api: 'opex.read' },
   '/payroll': { sample: '/payroll', api: 'payroll.read' },
@@ -131,7 +133,7 @@ describe('the DeskShell guards what it frames', () => {
 });
 
 describe('the menu', () => {
-  it('gives a cleaner Today and Units, with only the tabs they can open', () => {
+  it('gives a cleaner Today, Units and their cash, with only the tabs they can open', () => {
     signIn('housekeeping');
     render(
       <MemoryRouter initialEntries={['/housekeeping']}>
@@ -143,7 +145,7 @@ describe('the menu', () => {
       </MemoryRouter>
     );
     const names = (label: string) => within(screen.getAllByRole('navigation', { name: label })[0]!).getAllByRole('link').map((a) => a.textContent);
-    expect(names('Main')).toEqual(['Today', 'Units']);
+    expect(names('Main')).toEqual(['Today', 'Units', 'Money']);
     expect(names('Units')).toEqual(['All units', 'Cleaning', 'Unit details']);
     expect(screen.getByRole('link', { name: 'My account' })).toHaveAttribute('href', '/settings');
   });

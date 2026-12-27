@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CalendarPlus, CalendarX, RotateCw, Search } from 'lucide-react';
+import { CalendarPlus, CalendarX, History, RotateCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -11,6 +11,7 @@ import { Pager } from '@/components/ui/pager';
 import { Select } from '@/components/ui/select';
 import { SOURCES, sourceLabel } from '@/features/reservations/util';
 import type { ReservationSource, ReservationStatus } from '@/types';
+import { PastStayDrawer } from '@/features/stays/PastStayDrawer';
 import { useLiveBookings } from './hooks';
 import { useDeskPanels } from './panels';
 import { BookingRow } from './BookingRow';
@@ -34,6 +35,7 @@ const FILTERS: { key: ReservationStatus | 'ALL'; label: string }[] = [
 export function BookingsPage() {
   const hasPerm = useAuthStore((s) => s.hasPerm);
   const { newBooking, openBooking } = useDeskPanels();
+  const [recording, setRecording] = useState(false);
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -53,11 +55,17 @@ export function BookingsPage() {
           <p className="text-sm text-slate-500">Find any stay by guest or unit. The Calendar tab shows the weeks ahead.</p>
         </div>
         {hasPerm('reservations.create') && (
-          <Button variant="primary" onClick={() => newBooking()}>
-            <CalendarPlus className="h-4 w-4" /> New booking
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setRecording(true)}>
+              <History className="h-4 w-4" /> Record a past stay
+            </Button>
+            <Button variant="primary" onClick={() => newBooking()}>
+              <CalendarPlus className="h-4 w-4" /> New booking
+            </Button>
+          </div>
         )}
       </header>
+      {recording && <PastStayDrawer onClose={() => setRecording(false)} />}
       <BookingList />
     </div>
   );

@@ -125,10 +125,10 @@ type Resolver = (db: Db, id: string) => Promise<string | null>;
  * without a room is not yet in any property, so a scoped request must not reach
  * it. Invoices are the exception — see `requireInActivePropertyAllowUnattributed`.
  */
-export function requireInActiveProperty(db: Db, resolve: Resolver, entityLabel: string) {
+export function requireInActiveProperty(db: Db, resolve: Resolver, entityLabel: string, param = 'id') {
   return async (req: Request, _res: Response, next: NextFunction) => {
     try {
-      const pid = await resolve(db, req.params.id as string);
+      const pid = await resolve(db, req.params[param] as string);
       if (!pid || pid !== req.activePropertyId) {
         return next(AppError.notFound(`${entityLabel} not found`));
       }

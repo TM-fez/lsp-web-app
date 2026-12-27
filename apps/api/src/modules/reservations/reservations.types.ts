@@ -109,6 +109,8 @@ export const MarkPaidSchema = z.object({
   /** Bank/receipt reference the guest gave, kept on the payment attempt. */
   reference: z.string().max(200).optional().nullable(),
   note: z.string().max(500).optional().nullable(),
+  /** (091) Email the guest their receipt once the payment is recorded. */
+  email_receipt: z.boolean().optional(),
 });
 
 export type CreateReservationDTO = z.infer<typeof CreateReservationSchema>;

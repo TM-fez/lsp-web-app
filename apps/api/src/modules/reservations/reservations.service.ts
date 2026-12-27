@@ -50,6 +50,9 @@ export function isReservationOverlapError(e: unknown): boolean {
 /** (Audit H-2) A guest you can't see answers like one that doesn't exist. */
 const GUEST_NOT_FOUND = 'That guest isn’t in your guest list. Choose or add the guest first.';
 
+const HAND_PRICED =
+  'A manager has set this booking’s price by hand, so a discount can’t change it. Ask them to set a new price instead.';
+
 export class ReservationsService {
   // rooms + pricing are optional so unit tests can construct the service with just
   // a repository; the live router (reservations.routes) always wires them in, which
@@ -322,6 +325,9 @@ export class ReservationsService {
       },
       meta,
     );
+    // After the money is safely recorded, and never able to undo it: a failed email is not a
+    // failed payment.
+    if (dto.email_receipt) void this.repository.emailLatestReceipt(id, meta);
 
     return this.getReservationById(id, activePropertyId);
   }
@@ -449,23 +455,52 @@ export class ReservationsService {
     );
   }
 
-  async markNoShow(id: string, meta: ReservationRequestMeta, activePropertyId?: string): Promise<ReservationRow> {
+  async markNoShow(
+    id: string,
+    meta: ReservationRequestMeta,
+    activePropertyId?: string,
+    how: 'NO_SHOW' | 'NIGHT_CHECK' = 'NO_SHOW'
+  ): Promise<ReservationRow> {
     const reservation = await this.getReservationById(id, activePropertyId);
 
-    if (reservation.status !== 'CONFIRMED') {
-      throw AppError.conflict(
-        `Only a confirmed booking can be marked a no-show — this one is ${reservation.status.toLowerCase().replace('_', ' ')}.`,
-      );
-    }
+    const today = todayInPropertyTZ();
+    // (091) PENDING too: a booking nobody confirmed and nobody arrived for had no honest way to
+    // end — only "cancel", which says the guest called it off. Judged again under the lock.
+    const check = (r: Pick<ReservationRow, 'status' | 'check_in_date'>) => {
+      if (r.status !== 'CONFIRMED' && r.status !== 'PENDING') {
+        throw AppError.conflict(
+          `Only a booking still waiting for its guest can be marked a no-show — this one is ${r.status.toLowerCase().replace('_', ' ')}.`,
+        );
+      }
+      // The arrival day must have passed in the PROPERTY's timezone. Marking someone a
+      // no-show on the morning they are due is a mistake, not a judgement call.
+      if (new Date(r.check_in_date).toISOString().slice(0, 10) >= today) {
+        throw AppError.badRequest('This guest is not due to arrive until today or later, so they cannot be a no-show yet.');
+      }
+    };
+    check(reservation);
 
-    // The arrival day must have passed in the PROPERTY's timezone. Marking someone a
-    // no-show on the morning they are due is a mistake, not a judgement call.
-    const checkIn = new Date(reservation.check_in_date).toISOString().slice(0, 10);
-    if (checkIn >= todayInPropertyTZ()) {
-      throw AppError.badRequest('This guest is not due to arrive until today or later, so they cannot be a no-show yet.');
-    }
-
-    const updated = await this.repository.update(id, { status: 'NO_SHOW', updated_by: meta.userId }, meta);
+    const updated = await this.repository.update(
+      id,
+      {
+        status: 'NO_SHOW',
+        // Kept so the answer can be undone (StaysService.undo) — see migration 091.
+        closed_from_status: reservation.status as 'PENDING' | 'CONFIRMED',
+        closed_at: new Date(),
+        closed_how: how,
+        updated_by: meta.userId,
+      },
+      meta,
+      undefined,
+      {
+        validate: (current) => {
+          check(current);
+          if (current.status !== reservation.status) {
+            throw AppError.conflict('This booking just changed. Refresh and try again.');
+          }
+        },
+      }
+    );
     if (!updated) throw AppError.notFound(`Reservation with id ${id} not found`);
     return updated;
   }
@@ -1034,7 +1069,9 @@ export class ReservationsService {
     }
     let newTotal: number | null;
     if (!priceable) newTotal = existing.folio_total_amount; // the edit leaves an unpriceable stay's total alone
-    else if (existing.status === 'PENDING' && paid === 0) newTotal = nowTotal;
+    else if (existing.status === 'PENDING' && paid === 0 && !existing.price_set_by_hand) {
+      newTotal = (nowTotal ?? 0) + (await this.repository.chargesTotal(id));
+    }
     else newTotal = existing.folio_total_amount + ((now as ReservationPricing).total_amount - (was as ReservationPricing).total_amount);
     if (newTotal != null && newTotal < 0) {
       return refuse('This move would take the agreed price below zero because of earlier refunds. Ask the owner to review the refunds first.');
@@ -1052,8 +1089,9 @@ export class ReservationsService {
    * queue, each is applied and audited in turn, and the folio and open invoice always match
    * the discount that ends up on the booking.
    */
-  async setDiscount(id: string, dto: SetDiscountDTO, meta: ReservationRequestMeta, canApprove: boolean, activePropertyId?: string): Promise<ReservationRow> {
-    await this.getReservationById(id, activePropertyId);
+  async setDiscount(id: string, dto: SetDiscountDTO, meta: ReservationRequestMeta, mayApprove: boolean, activePropertyId?: string): Promise<ReservationRow> {
+    const booking = await this.getReservationById(id, activePropertyId);
+    const canApprove = mayApprove || (await this.withinDiscountLimit(booking, dto));
     const updated = await this.repository.update(
       id,
       {
@@ -1072,12 +1110,29 @@ export class ReservationsService {
           if (current.status !== 'PENDING') {
             throw AppError.conflict('A discount can only be applied to a pending booking (before payment confirms it)');
           }
+          if (current.price_set_by_hand) throw AppError.conflict(HAND_PRICED);
         },
         refreeze: this.stayPricer(),
       }
     );
     if (!updated) throw AppError.notFound(`Reservation ${id} not found`);
     return updated;
+  }
+
+  /**
+   * (091) The owner's setting: up to this % off, whoever may ask for a discount may simply give
+   * it. Not set → every discount waits for a manager, as before. An amount off is judged as a
+   * share of the full price, so P500 off can't slip past a 10% limit.
+   */
+  private async withinDiscountLimit(booking: ReservationRow, dto: SetDiscountDTO): Promise<boolean> {
+    const limit = await this.repository.discountLimitPct();
+    if (!limit) return false;
+    if (dto.discount_type === 'PERCENT') return dto.discount_value <= limit;
+    const full = await this.priceStay(booking, {
+      ...booking, discount_type: null, discount_value: null, discount_approved_at: null,
+    });
+    if ('priceable' in full && full.priceable === false) return false;
+    return dto.discount_value * 100 <= limit * (full as ReservationPricing).total_amount;
   }
 
   /** Manager sign-off on a pending discount. */
@@ -1099,6 +1154,7 @@ export class ReservationsService {
         validate: (current) => {
           if (current.discount_value == null) throw AppError.notFound('There is no discount to approve on this booking');
           if (current.discount_approved_at) throw AppError.conflict('This discount has already been approved');
+          if (current.price_set_by_hand) throw AppError.conflict(HAND_PRICED);
         },
         refreeze: this.stayPricer(),
       }

@@ -209,6 +209,22 @@ describe('earnedByProperty', () => {
   });
 });
 
+describe('earnedBySource', () => {
+  it('adds up to the earned revenue, one stay counted once', async () => {
+    const window = { ...WINDOW, from: '2034-10-01', toExcl: '2034-11-01' };
+    const before = await repo().earnedBySource(window);
+    const was = (k: 'stays' | 'nights' | 'amount') => before.reduce((s, r) => s + num(r[k]), 0);
+    await recognise(roomA, [{ stay_date: '2034-10-05', amount: 60_000 }, { stay_date: '2034-10-06', amount: 60_000 }]);
+    const rows = await repo().earnedBySource(window);
+    const sum = (k: 'stays' | 'nights' | 'amount') => rows.reduce((s, r) => s + num(r[k]), 0);
+    expect(sum('stays') - was('stays')).toBe(1);
+    expect(sum('nights') - was('nights')).toBe(2);
+    const months = await repo().earnedByMonth(window);
+    expect(sum('amount')).toBe(months.reduce((s, r) => s + num(r.amount), 0));
+    expect(await repo().earnedBySource({ ...window, accessiblePropertyIds: [] })).toHaveLength(0);
+  });
+});
+
 describe('unrecognisedStays', () => {
   it('counts an earning stay that has no live ledger rows, and stops counting it once it has', async () => {
     const reservationId = (

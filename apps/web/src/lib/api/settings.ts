@@ -14,6 +14,8 @@ export interface AppSettings {
   invoice_footer: string | null;
   invoice_terms_days: number | null;
   website_hold_hours: number | null;
+  /** Whole percent reception may give away without asking; null = always ask. */
+  discount_limit_pct: number | null;
   updated_at: string;
   /** What applies while a field is left empty. */
   defaults: { company_name: string; invoice_terms_days: number; website_hold_hours: number };

@@ -10,7 +10,12 @@ export const loginSchema = z.object({
   password: z
     .string({ required_error: 'Password is required' })
     .min(1, 'Password is required'),
+  // (091) The second step, sent with the same email and password once the server asks for it.
+  code: z.string().trim().max(20).optional(),
 });
+
+export const twoStepPasswordSchema = z.object({ password: z.string().min(1, 'Enter your password') }).strict();
+export const twoStepCodeSchema = z.object({ code: z.string().trim().min(1, 'Enter the code').max(20) }).strict();
 
 // Refresh and logout tokens arrive via httpOnly cookie — no body schema needed.
 // The controller validates cookie presence directly.

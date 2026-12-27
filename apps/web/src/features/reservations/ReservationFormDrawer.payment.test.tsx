@@ -39,6 +39,9 @@ let folioData: Record<string, unknown> | undefined = {
   invoices: [],
 };
 
+// (091) Extras, past stays and undo have their own tests (BookingDrawer.stays.test.tsx).
+vi.mock('@/features/stays/hooks', async () => (await import('@/test/staysHooks')).idleStaysHooks);
+
 vi.mock('./hooks', () => ({
   useUpdateReservation: () => idle,
   useCancelReservation: () => idle,
@@ -407,7 +410,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
     await waitFor(() =>
       expect(markPaidMutate).toHaveBeenCalledWith({
         id: 'res-w',
-        input: { method: 'CASH', amount: undefined, reference: null },
+        input: { method: 'CASH', amount: undefined, reference: null, email_receipt: true },
         idempotencyKey: expect.stringMatching(UUID),
       }),
     );
@@ -439,7 +442,7 @@ describe('ReservationFormDrawer — the money on a booking', () => {
       expect(markPaidMutate).toHaveBeenCalledWith({
         id: 'res-w',
         // P200.00 -> 20 000 thebe. Money never travels as a float (invariant 1).
-        input: { method: 'EFT', amount: 20_000, reference: 'FNB-9931' },
+        input: { method: 'EFT', amount: 20_000, reference: 'FNB-9931', email_receipt: true },
         idempotencyKey: expect.stringMatching(UUID),
       }),
     );

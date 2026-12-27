@@ -20,6 +20,23 @@ jobs:
       - run: npm run lint      --workspaces --if-present
       - run: npm run typecheck --workspaces --if-present
 
+  security:
+    name: Security checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the scanner reads history: a key removed in a later commit is still leaked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # Critical only: zod's one "high" is fixed only in v4, a breaking upgrade, and is bounded here
+      # by the API's 1 MB body limit. Dependabot proposes everything below this line weekly.
+      - name: Known holes in what we ship
+        run: npm audit --omit=dev --audit-level=critical
+      - name: Passwords or keys in the code
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --redact --no-banner
+
   test-api:
     name: API Tests
     runs-on: ubuntu-latest

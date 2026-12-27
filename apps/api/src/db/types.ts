@@ -182,6 +182,16 @@ export interface ReservationsTable {
   confirmed_by: string | null;
   confirmed_without_payment: Generated<boolean>;
   confirmation_note: string | null;
+  // Night check + past stays (migration 091): when staff were asked about a missed arrival,
+  // when managers were told nobody answered, and what the booking was before it was closed —
+  // which is what makes closing it undoable.
+  night_check_asked_on: Date | null;
+  night_check_alerted_on: Date | null;
+  closed_from_status: 'PENDING' | 'CONFIRMED' | null;
+  closed_at: Date | null;
+  closed_how: 'NO_SHOW' | 'NIGHT_CHECK' | 'PAST_STAY' | null;
+  // A manager set the agreed price by hand; date changes move it by the difference only.
+  price_set_by_hand: Generated<boolean>;
   created_by: string;
   updated_by: string;
   deleted_at: Date | null;
@@ -312,6 +322,8 @@ export interface MaintenanceWorkOrdersTable {
 }
 
 export interface HousekeepingTasksTable {
+  // TURNOVER after a departure; WEEKLY while a long-stay guest is still in the unit (091).
+  kind: Generated<'TURNOVER' | 'WEEKLY'>;
   id: Generated<string>;
   room_id: string;
   occupancy_id: string | null;
@@ -617,12 +629,82 @@ export interface AppSettingsTable {
   invoice_footer: string | null;
   invoice_terms_days: number | null;
   website_hold_hours: number | null;
+  discount_limit_pct: number | null;
+  night_check_from: Generated<Date>;
   updated_by: string | null;
   updated_at: Generated<Date>;
 }
 export type AppSettingsRow = Selectable<AppSettingsTable>;
 
+// ── Extras, price changes and cash (migration 091) ──────────────────────────────
+export interface StayChargesTable {
+  id: Generated<string>;
+  reservation_id: string;
+  kind: 'LAUNDRY' | 'EXTRA_CLEAN' | 'DAMAGE' | 'OTHER';
+  description: string | null;
+  amount: number;
+  created_by: string;
+  created_at: Generated<Date>;
+  waived_at: Date | null;
+  waived_by: string | null;
+  waive_reason: string | null;
+}
+export interface StayAdjustmentsTable {
+  id: Generated<string>;
+  reservation_id: string;
+  kind: 'PRICE' | 'WRITE_OFF';
+  old_total: number | null;
+  new_total: number;
+  reason: string;
+  created_by: string;
+  created_at: Generated<Date>;
+}
+export interface BankDepositsTable {
+  id: Generated<string>;
+  property_id: string;
+  reference: string;
+  amount: number;
+  deposited_on: Date;
+  created_by: string;
+  created_at: Generated<Date>;
+}
+export interface CashHandoversTable {
+  id: Generated<string>;
+  property_id: string;
+  from_user_id: string;
+  received_by: string;
+  expected_amount: number;
+  counted_amount: number;
+  difference_reason: string | null;
+  received_at: Generated<Date>;
+  deposit_id: string | null;
+}
+export interface CashTakingsTable {
+  id: Generated<string>;
+  payment_intent_id: string;
+  reservation_id: string | null;
+  property_id: string;
+  amount: number;
+  held_by: string;
+  taken_at: Generated<Date>;
+  handover_id: string | null;
+}
+export interface UserTwoStepTable {
+  user_id: string;
+  secret: string;
+  confirmed_at: Date | null;
+  last_step: Generated<string>; // BIGINT: node-postgres returns text
+  backup_hashes: Generated<string[]>;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
+  stay_charges: StayChargesTable;
+  stay_adjustments: StayAdjustmentsTable;
+  bank_deposits: BankDepositsTable;
+  cash_handovers: CashHandoversTable;
+  cash_takings: CashTakingsTable;
+  user_two_step: UserTwoStepTable;
   app_settings: AppSettingsTable;
   roles: RolesTable;
   permissions: PermissionsTable;

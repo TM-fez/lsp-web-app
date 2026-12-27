@@ -19,6 +19,9 @@ vi.mock('./GuestPicker', () => ({ GuestPicker: () => <div data-testid="guest-pic
 
 const idle = { mutateAsync: vi.fn(), isPending: false };
 
+// (091) Extras, past stays and undo have their own tests (BookingDrawer.stays.test.tsx).
+vi.mock('@/features/stays/hooks', async () => (await import('@/test/staysHooks')).idleStaysHooks);
+
 vi.mock('./hooks', () => ({
   useUpdateReservation: () => idle,
   useCancelReservation: () => idle,
@@ -59,13 +62,13 @@ describe('ReservationFormDrawer — discount control', () => {
   it('offers the discount form on a PENDING booking', () => {
     open();
     expect(percentBox()).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Request discount' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Give discount' })).toBeInTheDocument();
   });
 
   it('hides the form on a CONFIRMED booking and explains why', () => {
     open({ status: 'CONFIRMED' });
     expect(screen.queryByLabelText('Discount percentage')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Request discount' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Give discount' })).not.toBeInTheDocument();
     expect(screen.getByText(/A discount can only be added while the booking is pending, before payment confirms it/)).toBeInTheDocument();
   });
 
@@ -78,7 +81,7 @@ describe('ReservationFormDrawer — discount control', () => {
   it('sends a whole percent', () => {
     open();
     fireEvent.change(percentBox(), { target: { value: '15' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Request discount' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Give discount' }));
     expect(setDiscountMutate).toHaveBeenCalledWith(
       { id: 'res-d', input: { discount_type: 'PERCENT', discount_value: 15, discount_reason: null } },
       expect.objectContaining({ onError: expect.any(Function) }),
@@ -91,10 +94,10 @@ describe('ReservationFormDrawer — discount control', () => {
     const box = screen.getByLabelText('Discount amount in pula');
     fireEvent.change(box, { target: { value: '200,5' } });
     expect(screen.getByText('Use a dot for decimals, e.g. 10.50')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Request discount' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Give discount' })).toBeDisabled();
 
     fireEvent.change(box, { target: { value: '200.50' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Request discount' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Give discount' }));
     expect(setDiscountMutate.mock.calls[0]![0].input).toMatchObject({ discount_type: 'FIXED', discount_value: 20_050 });
   });
 
@@ -103,7 +106,7 @@ describe('ReservationFormDrawer — discount control', () => {
     for (const bad of ['0', '101', '12.5']) {
       fireEvent.change(percentBox(), { target: { value: bad } });
       expect(screen.getByRole('alert')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Request discount' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Give discount' })).toBeDisabled();
     }
   });
 
@@ -113,7 +116,7 @@ describe('ReservationFormDrawer — discount control', () => {
     );
     open();
     fireEvent.change(percentBox(), { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Request discount' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Give discount' }));
     expect(await screen.findByText('A discount can only be applied to a pending booking (before payment confirms it)')).toBeInTheDocument();
     // …and typing again clears the stale message.
     fireEvent.change(percentBox(), { target: { value: '11' } });

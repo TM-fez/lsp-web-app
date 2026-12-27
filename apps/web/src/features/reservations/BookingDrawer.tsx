@@ -25,7 +25,10 @@ import {
   useFolio,
   useConfirmReservation,
 } from './hooks';
-import { nights, statusLabel, statusTone, paymentTone, paymentLabel, isOpen, fmtDate, sourceLabel, SOURCES, discountBlockedReason, parseDiscountInput } from './util';
+import { nights, stayStatus, paymentTone, paymentLabel, isOpen, fmtDate, sourceLabel, SOURCES, discountBlockedReason, parseDiscountInput } from './util';
+import { AddChargeForm, SetPriceForm, WriteOffForm } from '@/features/stays/BillForms';
+import { StayBillLines } from '@/features/stays/StayBillLines';
+import { useRecordStay, useStayBill, useUndoClosed } from '@/features/stays/hooks';
 import { todayISO } from '@/lib/utils/date';
 import { formatMoney, isPulaAmount, pulaToThebe } from '@/lib/utils/money';
 import { newIdempotencyKey } from '@/lib/api/idempotency';
@@ -47,7 +50,10 @@ const PAY_METHODS: Array<{ value: PaymentMethod; label: string }> = [
 ];
 
 /** The part of the booking being worked on. One at a time, so the page never becomes a long form. */
-export type BookingSection = 'pay' | 'confirm' | 'change' | 'price' | 'refund' | 'noshow' | 'cancel' | 'remove';
+export type BookingSection =
+  | 'pay' | 'confirm' | 'change' | 'price' | 'refund' | 'noshow' | 'cancel' | 'remove'
+  // (091) Past stays, extras and money decisions.
+  | 'stayed' | 'undo' | 'charge' | 'ownprice' | 'writeoff';
 
 interface Props {
   open: boolean;
@@ -93,6 +99,9 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
   // what is owed even on a cancelled one, where it decides whether a refund is due.
   const folio = useFolio(reservation.id, open);
   const outstanding = folio.data?.outstanding_amount ?? 0;
+  const billQuery = useStayBill(reservation.id, open && reservation.status !== 'BLOCKED');
+  const bill = billQuery.data;
+  const undo = useUndoClosed();
 
   // Discounts stay available while the stay is still open, not only while it is unpaid.
   // A CONFIRMED booking that nobody has paid for can still be discounted — before the
@@ -102,7 +111,9 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
     canRequestDiscount && ['PENDING', 'CONFIRMED'].includes(reservation.status);
   // …but the SERVER only takes a new discount while the booking is PENDING (409 otherwise),
   // so the form is offered only then; a confirmed booking gets the reason in words instead.
-  const discountBlocked = discountBlockedReason(reservation.status);
+  const discountBlocked =
+    discountBlockedReason(reservation.status) ??
+    (reservation.price_set_by_hand ? 'A manager set this price by hand, so a discount can’t go on top of it.' : null);
   // Recording a payment needs BOTH: raising the intent and settling it are separate
   // permissions, and reception holds only the first — so the button stays hidden
   // rather than showing them an action that 403s halfway through.
@@ -117,12 +128,17 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
   // Confirm a stay with no money in hand. PENDING only — anything further along is
   // already confirmed or is over.
   const showConfirm = !!canUpdate && reservation.status === 'PENDING';
-  // No-show: only a CONFIRMED booking whose arrival day has already passed. Mirrors the
-  // server's rule (markNoShow) so the button never offers something the API refuses.
+  // No-show: a booking still waiting for its guest whose arrival day has already passed. Mirrors
+  // the server's rule (markNoShow) so the button never offers something the API refuses.
   const showNoShow =
-    !!canUpdate &&
-    reservation.status === 'CONFIRMED' &&
-    toDateInput(reservation.check_in_date) < todayISO();
+    !!canUpdate && isOpen(reservation.status) && toDateInput(reservation.check_in_date) < todayISO();
+  // (091) Nobody checked them in, but they came: only once some of the stay is behind us.
+  const showStayed = showNoShow;
+  const showUndo = !!canUpdate && !!bill?.undo?.allowed;
+  const liveBill = !['CANCELLED', 'NO_SHOW', 'BLOCKED'].includes(reservation.status);
+  const showCharge = hasPerm('stay_charges.create') && liveBill;
+  const showOwnPrice = hasPerm('stay_price.set') && (isOpen(reservation.status) || reservation.status === 'CHECKED_IN');
+  const showWriteOff = hasPerm('stay_debt.write_off') && liveBill && outstanding > 0;
   const pricing = useReservationPricing(reservation.id, open && showDiscountTools);
   const busy =
     update.isPending ||
@@ -148,6 +164,7 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
   const [payMethod, setPayMethod] = useState<PaymentMethod>('CASH');
   const [payReference, setPayReference] = useState('');
   const [confirmPay, setConfirmPay] = useState(false);
+  const [emailReceipt, setEmailReceipt] = useState(true);
   // Kept as a STRING, like every other field here: parsing on each keystroke would
   // fight the user mid-type ("1." is not a number yet). Converted to thebe once, below.
   const [payAmount, setPayAmount] = useState('');
@@ -253,7 +270,9 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
   async function doNoShow() {
     try {
       await markNoShow.mutateAsync(reservation.id);
-      setSection(null);
+      // Opened just to answer this (Today's list): the answer is given, so back to the list.
+      if (startAt === 'noshow') onOpenChange(false);
+      else setSection(null);
     } catch {
       /* toast shown by hook */
     }
@@ -319,7 +338,7 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={statusTone[reservation.status]}>{statusLabel(reservation.status)}</Badge>
+            <Badge tone={stayStatus(reservation).tone}>{stayStatus(reservation).label}</Badge>
             <span className="text-xs text-muted">{sourceLabel(reservation.source)}</span>
             {desk && reservation.status !== 'BLOCKED' && hasPerm('crm.contacts.read') && (
               <button type="button" className="text-xs text-forest underline" onClick={() => { onOpenChange(false); desk.openGuest(reservation.contact_id); }}>
@@ -444,7 +463,13 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
                   </div>
                 )
               )}
-
+              {bill && <StayBillLines bill={bill} over={over} />}
+              {billQuery.isError && (
+                <p className="text-xs text-terra">
+                  Couldn’t load the extras on this bill.{' '}
+                  <button type="button" className="underline" onClick={() => billQuery.refetch()}>Try again</button>
+                </p>
+              )}
             </div>}
 
           {/* What staff can do next. The likely step first; the rarer ones as quiet links below. */}
@@ -469,6 +494,21 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
                 Confirm without payment
               </ActionButton>
             )}
+            {showStayed && (
+              <ActionButton active={section === 'stayed'} onClick={() => toggle('stayed')}>
+                They stayed
+              </ActionButton>
+            )}
+            {showUndo && (
+              <ActionButton active={section === 'undo'} onClick={() => toggle('undo')}>
+                Undo
+              </ActionButton>
+            )}
+            {showCharge && (
+              <ActionButton active={section === 'charge'} onClick={() => toggle('charge')}>
+                Add an extra
+              </ActionButton>
+            )}
             {editable && (
               <ActionButton active={section === 'change'} onClick={() => toggle('change')}>
                 Change booking
@@ -479,6 +519,16 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
             {showDiscountTools && (
               <LinkButton active={section === 'price'} onClick={() => toggle('price')}>
                 Price details
+              </LinkButton>
+            )}
+            {showOwnPrice && (
+              <LinkButton active={section === 'ownprice'} onClick={() => toggle('ownprice')}>
+                Set the price yourself
+              </LinkButton>
+            )}
+            {showWriteOff && (
+              <LinkButton active={section === 'writeoff'} onClick={() => toggle('writeoff')}>
+                Write off what’s owed
               </LinkButton>
             )}
             {canRefund && (
@@ -504,6 +554,38 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
           </div>
           {!canTakePayment && outstanding > 0 && !over && (
             <p className="text-[11px] text-muted">Ask an admin or Accounts to record a payment against this booking.</p>
+          )}
+
+          {section === 'stayed' && showStayed && (
+            <TheyStayed reservation={reservation} onDone={() => (startAt === 'stayed' ? onOpenChange(false) : setSection(null))} />
+          )}
+          {section === 'undo' && showUndo && (
+            <AskFirst
+              question={
+                reservation.closed_how === 'NIGHT_CHECK'
+                  ? 'The night check closed this because nobody answered. Put the booking back as it was?'
+                  : reservation.closed_how === 'PAST_STAY'
+                    ? 'Undo this? A booking that was already here goes back to how it was; one typed in as a past stay is cancelled.'
+                    : 'Put this booking back as it was before it was closed?'
+              }
+              no="Leave it"
+              yes="Yes, undo it"
+              busy={undo.isPending}
+              onNo={() => setSection(null)}
+              onYes={() => undo.mutate(reservation.id, { onSuccess: () => setSection(null) })}
+            />
+          )}
+          {section === 'charge' && showCharge && <AddChargeForm reservationId={reservation.id} onDone={() => setSection(null)} />}
+          {section === 'ownprice' && showOwnPrice && (
+            <SetPriceForm
+              reservationId={reservation.id}
+              nights={stay}
+              extras={(bill?.charges ?? []).filter((c) => !c.waived_at).reduce((sum, c) => sum + c.amount, 0)}
+              onDone={() => setSection(null)}
+            />
+          )}
+          {section === 'writeoff' && showWriteOff && (
+            <WriteOffForm reservationId={reservation.id} owed={outstanding} onDone={() => setSection(null)} />
           )}
 
           {section === 'confirm' && showConfirm && (
@@ -608,6 +690,17 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
                 />
               </div>
 
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-forest"
+                  checked={emailReceipt}
+                  onChange={(e) => setEmailReceipt(e.target.checked)}
+                  disabled={busy}
+                />
+                Email the guest a receipt, if we have their address
+              </label>
+
               {/* (R6 item 20) The confirm step used to turn "Record payment" into "Yes — record"
                   in place, so a double click went straight through it. Confirming now puts
                   Cancel in that spot (a fresh element, keyed) and the real action beside it. */}
@@ -631,6 +724,7 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
                               method: payMethod,
                               amount: payAmountThebe ?? undefined,
                               reference: payReference.trim() || null,
+                              email_receipt: emailReceipt,
                             },
                             idempotencyKey: payKey.current,
                           });
@@ -767,7 +861,7 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
                       {reservation.discount_approved_at ? (
                         <span className="text-forest">✓ Approved</span>
                       ) : (
-                        <span className="text-terra">Pending Tameem’s approval</span>
+                        <span className="text-terra">Waiting for a manager’s approval</span>
                       )}
                     </div>
                   </div>
@@ -821,10 +915,10 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
                   />
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-muted">
-                      {canApproveDiscount ? 'Applies immediately.' : 'Needs Tameem’s sign-off before it counts.'}
+                      {canApproveDiscount ? 'Applies immediately.' : 'Small discounts count straight away; bigger ones wait for a manager.'}
                     </span>
                     <Button size="sm" variant="outline" disabled={busy || parsedDiscount.value === null} onClick={applyDiscount}>
-                      {canApproveDiscount ? 'Apply discount' : 'Request discount'}
+                      {canApproveDiscount ? 'Apply discount' : 'Give discount'}
                     </Button>
                   </div>
                 </>
@@ -949,9 +1043,9 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
 
           {section === 'noshow' && showNoShow && (
             <AskFirst
-              question="Record that nobody arrived? These nights stop counting as occupied and the unit is free to re-let."
+              question="Record that nobody arrived? The nights are free to sell again. You can undo this for 7 days."
               no="Keep"
-              yes="No-show"
+              yes="Yes, they never came"
               busy={busy}
               onNo={() => setSection(null)}
               onYes={doNoShow}
@@ -989,6 +1083,43 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** (091) They came and nobody checked them in: confirm the days they really stayed, and it's done. */
+function TheyStayed({ reservation, onDone }: { reservation: Reservation; onDone: () => void }) {
+  const record = useRecordStay();
+  const today = todayISO();
+  const bookedOut = toDateInput(reservation.check_out_date);
+  const [from, setFrom] = useState(toDateInput(reservation.check_in_date));
+  const [to, setTo] = useState(bookedOut <= today ? bookedOut : today);
+  const problem = !from || !to ? null : from >= to ? 'The day they left must be after the day they arrived.' : to > today ? 'They haven’t left yet — check them in instead.' : null;
+  const valid = !!from && !!to && !problem;
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <p className="text-sm text-muted">
+        For a guest who came and has already left. Check the days are right — the price follows them. If they are still here, check them in instead.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="stayed-from">Arrived</Label>
+          <Input id="stayed-from" type="date" max={today} value={from} onChange={(e) => setFrom(e.target.value)} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="stayed-to">Left</Label>
+          <Input id="stayed-to" type="date" min={from || undefined} max={today} value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+      </div>
+      {problem && <p className="text-xs text-terra">{problem}</p>}
+      <Button
+        variant="primary"
+        className="self-start"
+        disabled={!valid || record.isPending}
+        onClick={() => record.mutate({ id: reservation.id, input: { check_in_date: from, check_out_date: to } }, { onSuccess: onDone })}
+      >
+        {record.isPending && <Spinner className="h-4 w-4 text-cream" />} Yes, they stayed
+      </Button>
+    </div>
   );
 }
 

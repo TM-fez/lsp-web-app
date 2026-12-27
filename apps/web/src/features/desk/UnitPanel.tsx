@@ -11,6 +11,7 @@ import { housekeepingTone, isAssignable, roomStatusTone, taskActionLabel } from 
 import { MaintenanceFormDrawer } from '@/features/maintenance/MaintenanceFormDrawer';
 import type { HousekeepingAction } from '@/lib/api/housekeeping';
 import type { HousekeepingTaskStatus, Reservation } from '@/types';
+import { UnitExtrasButton } from '@/features/stays/UnitExtrasButton';
 import { useLiveBookings } from './hooks';
 import { useDeskPanels } from './panels';
 import { BookingRow } from './BookingRow';
@@ -131,6 +132,7 @@ export function UnitPanel({ roomId, onClose }: Props) {
                   <CalendarPlus className="h-4 w-4" /> Book this unit
                 </Button>
               )}
+              <UnitExtrasButton roomId={unit.room_id} roomCode={unit.code} />
               {hasPerm('maintenance.create') && (
                 <Button variant="outline" onClick={() => setReporting(true)}>
                   <Wrench className="h-4 w-4" /> Report a problem

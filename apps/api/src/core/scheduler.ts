@@ -21,6 +21,7 @@ import {
   NO_RECOGNITION,
   type RevenueSweeper,
 } from '../modules/revenue/revenue.sweeper.js';
+import { createNightCheckSweeper, NO_NIGHT_CHECK, type NightCheckResult } from '../modules/stays/nightCheck.js';
 import { createRetentionSweeper, type RetentionResult } from './retention.js';
 import { logger } from './logger.js';
 import { expireIntentsOfDeadHolds } from '../modules/payments/payments.expiry.js';
@@ -61,6 +62,7 @@ export interface QuotesSweeper {
 export type WebsiteBookingsSweeper = () => Promise<number>;
 export type RetentionSweeper = () => Promise<RetentionResult>;
 export type RemindersSweeper = () => Promise<ReminderResult>;
+export type NightCheckSweeper = () => Promise<NightCheckResult>;
 export type ChannelSyncSweeper = () => Promise<ImportSummary>;
 
 export interface SweepResult {
@@ -82,6 +84,9 @@ export interface SweepResult {
    * accrual revenue figures and are waiting on the backfill.
    */
   revenueUnpriced: number;
+  /** (091) Bookings the night check asked about, and unanswered ones it marked no-show. */
+  nightCheckAsked: number;
+  nightCheckClosed: number;
 }
 
 const NO_RETENTION: RetentionResult = { refreshTokensPruned: 0, auditLogsPruned: 0 };
@@ -98,8 +103,9 @@ export async function runSweep(
   reminders: RemindersSweeper = async () => NO_REMINDERS,
   channelSync: ChannelSyncSweeper = async () => NO_IMPORT,
   revenue: RevenueSweeper = async () => NO_RECOGNITION,
+  nightCheck: NightCheckSweeper = async () => NO_NIGHT_CHECK,
 ): Promise<SweepResult> {
-  const [held, quoted, website, retained, reminded, synced, recognised] = await Promise.allSettled([
+  const [held, quoted, website, retained, reminded, synced, recognised, night] = await Promise.allSettled([
     holds.releaseExpired(),
     quotes.expireStaleQuotes(),
     websiteBookings(),
@@ -107,6 +113,7 @@ export async function runSweep(
     reminders(),
     channelSync(),
     revenue(),
+    nightCheck(),
   ]);
 
   if (held.status === 'rejected') logger.error({ err: held.reason }, '[scheduler] hold sweep failed');
@@ -122,10 +129,14 @@ export async function runSweep(
   if (recognised.status === 'rejected')
     logger.error({ err: recognised.reason }, '[scheduler] revenue recognition failed');
 
+  if (night.status === 'rejected') logger.error({ err: night.reason }, '[scheduler] night check failed');
+
   const retentionCounts = retained.status === 'fulfilled' ? retained.value : NO_RETENTION;
   const reminderCounts = reminded.status === 'fulfilled' ? reminded.value : NO_REMINDERS;
   const syncCounts = synced.status === 'fulfilled' ? synced.value : NO_IMPORT;
   const revenueCounts = recognised.status === 'fulfilled' ? recognised.value : NO_RECOGNITION;
+
+  const nightCounts = night.status === 'fulfilled' ? night.value : NO_NIGHT_CHECK;
 
   return {
     holdsReleased: held.status === 'fulfilled' ? held.value : 0,
@@ -140,6 +151,8 @@ export async function runSweep(
     revenueNightsWritten: revenueCounts.nights_written,
     revenueNightsSuperseded: revenueCounts.nights_superseded,
     revenueUnpriced: revenueCounts.unpriced,
+    nightCheckAsked: nightCounts.asked,
+    nightCheckClosed: nightCounts.closed,
   };
 }
 
@@ -171,7 +184,8 @@ export function createSweeper(dbInstance: Kysely<Database> = db): () => Promise<
   // the day it deploys: reconcile() leaves an agreeing booking untouched, and with no
   // pricer wired it only ever recognises totals that were actually agreed.
   const revenue = createRevenueSweeper(dbInstance);
-  return () => runSweep(holds, quotes, websiteBookings, retention, reminders, channelSync, revenue);
+  const nightCheck = createNightCheckSweeper(dbInstance); // once per Gaborone night, from 00:30
+  return () => runSweep(holds, quotes, websiteBookings, retention, reminders, channelSync, revenue, nightCheck);
 }
 
 let timer: NodeJS.Timeout | null = null;
@@ -204,7 +218,12 @@ export function startScheduler(opts: { intervalMs?: number; dbInstance?: Kysely<
         revenueNightsWritten,
         revenueNightsSuperseded,
         revenueUnpriced,
+        nightCheckAsked,
+        nightCheckClosed,
       }) => {
+        if (nightCheckAsked > 0 || nightCheckClosed > 0) {
+          logger.info({ nightCheckAsked, nightCheckClosed }, '[scheduler] night check done');
+        }
         if (holdsReleased > 0 || quotesExpired > 0 || websiteBookingsExpired > 0) {
           logger.info(
             { holdsReleased, quotesExpired, websiteBookingsExpired },

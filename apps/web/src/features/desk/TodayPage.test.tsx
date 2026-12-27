@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useAuthStore } from '@/store/auth';
@@ -22,6 +23,14 @@ vi.mock('./hooks', () => ({
   useLiveBookings: () => ({ data: { data: [], total: 0 }, isLoading: false }),
 }));
 
+let asked: NeedsAnswerRow[] = [];
+let cash: { in_hand: Array<{ user_id: string; amount: number }> } = { in_hand: [] };
+vi.mock('@/features/stays/hooks', () => ({
+  useNeedsAnswer: () => ({ data: asked, isLoading: false, isError: false, refetch: vi.fn() }),
+}));
+vi.mock('@/features/cash/hooks', () => ({ useCashBoard: () => ({ data: cash }) }));
+
+import type { NeedsAnswerRow } from '@/lib/api/stays';
 import { TodayPage } from './TodayPage';
 
 const TODAY = '2026-12-02';
@@ -46,14 +55,18 @@ const panels: DeskPanels = {
 
 function renderToday() {
   return render(
-    <DeskPanelsContext.Provider value={panels}>
-      <TodayPage />
-    </DeskPanelsContext.Provider>,
+    <MemoryRouter>
+      <DeskPanelsContext.Provider value={panels}>
+        <TodayPage />
+      </DeskPanelsContext.Provider>
+    </MemoryRouter>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  asked = [];
+  cash = { in_hand: [] };
   useAuthStore.setState({
     accessToken: 't',
     user: { id: 'u', name: 'Kago Moeng', email: 'k@x', role: 'admin', permissions: ROLE_PERMISSIONS.admin } as never,
@@ -123,5 +136,47 @@ describe('Desk · Today', () => {
   it('says so plainly when there is nothing to do', () => {
     renderToday();
     expect(screen.getByText(/All caught up/)).toBeInTheDocument();
+  });
+
+  const question = (over: Partial<NeedsAnswerRow>): NeedsAnswerRow => ({
+    id: 'q1', contact_id: 'c1', guest_name: 'Neo Kgosi', room_id: 'rm1', room_code: 'B2', room_name: 'B Block 2',
+    check_in_date: '2026-11-28', check_out_date: '2026-11-30', status: 'CONFIRMED', source: 'DIRECT', occupancy_id: null,
+    question: 'PAST_STAY', days_late: 4, paid_amount: 0, closes_on: null, ...over,
+  });
+
+  it('asks about a stay nobody recorded, and each answer opens the booking on that question', async () => {
+    asked = [question({ paid_amount: 10_000 })];
+    renderToday();
+    expect(screen.getByText(/This stay is over. Did they come\?.*BWP 100.00 paid/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'They stayed' }));
+    expect(panels.openBooking).toHaveBeenCalledWith('q1', 'stayed');
+    await userEvent.click(screen.getByRole('button', { name: 'Never came' }));
+    expect(panels.openBooking).toHaveBeenCalledWith('q1', 'noshow');
+    expect(screen.queryByText(/All caught up/)).not.toBeInTheDocument();
+  });
+
+  it('lists a missed arrival once — not under Arriving as well — and says when it closes by itself', async () => {
+    board.arrivals = [card({ reservation_id: 'q1', guest_name: 'Neo Kgosi' })];
+    asked = [question({ question: 'MISSED_ARRIVAL', days_late: 1, check_out_date: '2026-12-04', closes_on: '2026-12-04' })];
+    renderToday();
+    expect(screen.getAllByText('Neo Kgosi')).toHaveLength(1);
+    expect(screen.getByText(/Closes by itself on Fri,? 4 Dec/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'They’re here' }));
+    expect(checkIn).toHaveBeenCalledWith('q1');
+  });
+
+  it('keeps a backlog from burying the day: five, then the rest on request', async () => {
+    asked = Array.from({ length: 7 }, (_, i) => question({ id: `q${i}` }));
+    renderToday();
+    expect(screen.getAllByRole('button', { name: 'They stayed' })).toHaveLength(5);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
+    expect(screen.getAllByRole('button', { name: 'They stayed' })).toHaveLength(7);
+  });
+
+  it('reminds someone about the cash in their own hand only', () => {
+    cash = { in_hand: [{ user_id: 'someone-else', amount: 99_900 }, { user_id: 'u', amount: 30_000 }] };
+    renderToday();
+    expect(screen.getByRole('link', { name: /You are holding BWP 300.00/ })).toHaveAttribute('href', '/cash');
+    expect(screen.queryByText(/999/)).not.toBeInTheDocument();
   });
 });

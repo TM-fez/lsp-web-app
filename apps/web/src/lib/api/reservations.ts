@@ -74,6 +74,8 @@ export interface MarkPaidInput {
   amount?: number;
   reference?: string | null;
   note?: string | null;
+  /** Send the guest their receipt, when they have an email address. */
+  email_receipt?: boolean;
 }
 
 // Record a payment taken at the desk against a PENDING booking so it reaches

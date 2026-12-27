@@ -91,6 +91,14 @@ Open http://localhost:5173 and log in with `admin@lsp.local` / `Admin@123!`.
 
 ## 4. Where the project stands
 
+**2026-12 update (migration 091).** The app now looks after its own stays: a night check, past stays,
+undo, extras, hand-set prices, write-offs, cash custody and banking, an Overrides list, monthly
+amounts on long stays, two-step login, and a report of where guests come from. How staff use it:
+`docs/STAFF-GUIDE.md`. The rules behind it: CLAUDE.md, "The app looks after its own stays". Still
+waiting on someone outside the code: online card payments (needs DPO Pay credentials), Booking.com and Little
+Hotelier.
+
+
 ⚠️ **This section said "development is complete" from 2026-07-09 until this audit. It was wrong by
 August.** What was complete on that date was the *phase 0–5 roadmap*. Then the client's actual
 operations process map was audited against the app (`docs/GAP-REGISTER.md`, 2026-08-20) and found

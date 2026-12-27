@@ -320,7 +320,7 @@ The `dbInstance = db` default exists so tests can inject a fake. Middleware orde
   `reservations.discount.approve`. Multi-tenancy via the `x-property-id` header → `req.activePropertyId`.
 - **Validation:** Zod v3. Schemas live in the module's `.types.ts` as `PascalCaseSchema`, with
   `export type XDTO = z.infer<typeof XSchema>` beside them. `UpdateXSchema = CreateXSchema.partial()`.
-- **Migrations:** plain SQL in `src/db/migrations/`, strictly `NNN_snake_case.sql` (at 090). Open with a
+- **Migrations:** plain SQL in `src/db/migrations/`, strictly `NNN_snake_case.sql` (at 091). Open with a
   comment block explaining *why*. **Adding one means hand-updating `src/db/types.ts`** — the Kysely
   `Database` interface is hand-written, not generated.
 - **Process time zone is UTC (round 4):** `config/env.ts` pins `process.env.TZ = 'UTC'` first thing, so
@@ -404,6 +404,22 @@ busy. (c) **Check-out asks, never refuses**: money still owed, extra nights or l
 question answered in the request (`confirm_unpaid`, …). Leaving early never changes the price by
 itself. (d) A website request is worded as a request until staff confirm it, and the guest is emailed
 when it expires unpaid.
+
+**The app looks after its own stays (migration 091, 2026-12).** One plain word per stay plus a separate
+money badge (`stayStatus` / `moneyBadge` in `features/reservations/util.ts`) — never the raw status.
+(a) **It asks, it doesn't guess**: Today → "Needs an answer" lists missed arrivals, whole stays nobody
+recorded and guests past their leaving day (`GET /stays/needs-answer`). The night check closes only an
+*unpaid* booking whose guest never came, and only after asking for two days (`ANSWER_DAYS`); money on it, Booking.com, or a guest checked in means it waits for a person.
+Nobody is ever checked out automatically. Bookings from before `app_settings.night_check_from` are only asked about.
+(b) **Past stays**: "They stayed" on an old booking, or "Record a past stay" from nothing. Both, and a
+no-show, can be undone (`/stays/:id/undo`) for 7 days by anyone who edits bookings, after that by a manager.
+(c) **Extras, hand-set prices and write-offs** move the folio total under the booking lock and end in
+`reconcileReceivable`, like every other money writer (`modules/stays`). Nothing is deleted: a waived
+extra stays on the bill crossed out. All of them, and discounts, show in Money → Overrides with who and why.
+(d) **Cash has a holder**: every CASH payment belongs to whoever took it until someone *else* counts it
+(`modules/cash`), then it is banked with a slip number. A cleaner sees only their own cash, and never what a guest owes.
+(e) `app_settings.discount_limit_pct`: discounts up to it need no approval; empty = always ask.
+(f) **Two-step login** is opt-in per person; resetting someone's password turns it off for them.
 
 ## Access and property scope (Round 4)
 

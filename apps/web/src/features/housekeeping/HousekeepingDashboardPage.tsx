@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuthStore } from '@/store/auth';
 import { useRooms } from '@/features/rooms/hooks';
 import { housekeepingTone } from '@/features/cockpit/status';
+import { UnitExtrasButton } from '@/features/stays/UnitExtrasButton';
 import { useTurn, useTurnaround } from './hooks';
 import { nextAction, actionLabel, canDoAction, formatMinutes, hkLabel } from './util';
 import type { HousekeepingStatus, Room } from '@/types';
@@ -161,6 +162,7 @@ export function HousekeepingDashboardPage() {
                         <Badge tone={housekeepingTone[room.housekeeping_status]}>
                           {hkLabel(room.housekeeping_status)}
                         </Badge>
+                        <UnitExtrasButton roomId={room.id} roomCode={room.code} />
                         {pending && <Spinner className="h-4 w-4 text-slate-400" />}
                         {action && canDoAction(action, hasPerm) && (
                           <Button

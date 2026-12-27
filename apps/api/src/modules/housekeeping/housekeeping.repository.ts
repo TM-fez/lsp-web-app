@@ -21,6 +21,8 @@ export interface HousekeepingQueueItem {
   opened_at: Date;
   started_at: Date | null;
   inspected_at: Date | null;
+  /** WEEKLY = a long-stay guest is still in the unit (091). */
+  kind: 'TURNOVER' | 'WEEKLY';
 }
 
 export class HousekeepingRepository {
@@ -61,6 +63,7 @@ export class HousekeepingRepository {
         'r.name as room_name',
         'r.code as room_code',
         't.status as task_status',
+        't.kind as kind',
         'r.housekeeping_status as housekeeping_status',
         't.assigned_to as assigned_to',
         't.occupancy_id as occupancy_id',
@@ -161,6 +164,31 @@ export class HousekeepingRepository {
       .set({ housekeeping_status: 'DIRTY', updated_by: meta.userId, updated_at: sql`now()` })
       .where('id', '=', roomId)
       .execute();
+
+    // (091) A weekly clean that was under way when the guest left is no longer enough: the unit
+    // needs a full turn, from the start. There may be only one live task per unit, so the weekly
+    // one becomes it — otherwise an almost-finished weekly clean would sign the unit off as ready.
+    const weekly = await trx
+      .updateTable('housekeeping_tasks')
+      .set({
+        kind: 'TURNOVER', status: 'OPEN', occupancy_id: occupancyId, opened_at: sql`now()`,
+        started_at: null, started_by: null, inspected_at: null, inspected_by: null,
+        updated_by: meta.userId, updated_at: sql`now()`,
+      })
+      .where('room_id', '=', roomId)
+      .where('kind', '=', 'WEEKLY')
+      .where('status', '<>', 'DONE')
+      .where('deleted_at', 'is', null)
+      .returning('id')
+      .executeTakeFirst();
+    if (weekly) {
+      await trx.deleteFrom('housekeeping_task_checks').where('task_id', '=', weekly.id).execute();
+      await trx.insertInto('audit_logs').values({
+        request_id: meta.requestId ?? null, user_id: meta.userId, action: 'UPDATE',
+        entity: 'housekeeping_tasks', entity_id: weekly.id,
+        diff: { kind: 'TURNOVER', status: 'OPEN', reason: 'the guest left during a weekly clean' },
+      }).execute();
+    }
 
     const inserted = await trx
       .insertInto('housekeeping_tasks')
@@ -343,6 +371,7 @@ export class HousekeepingRepository {
       ])
       .where('b.property_id', '=', propertyId)
       .where('t.status', '=', 'DONE')
+      .where('t.kind', '=', 'TURNOVER') // a weekly clean isn't a turn
       .where('t.completed_at', 'is not', null)
       .where('t.completed_at', '>=', sql<Date>`now() - make_interval(days => ${days})`)
       .where('t.deleted_at', 'is', null)

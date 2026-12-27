@@ -8,11 +8,12 @@ import { useAuthStore } from '@/store/auth';
 const settings = {
   company_name: 'Lifestyle Apartments', company_address: null, company_phone: null, company_email: null,
   vat_number: 'P0123456', bank_name: null, bank_account_name: null, bank_account_number: null, bank_branch_code: null,
-  invoice_footer: null, invoice_terms_days: null, website_hold_hours: 12, updated_at: '2026-10-03T08:00:00Z',
+  invoice_footer: null, invoice_terms_days: null, website_hold_hours: 12, discount_limit_pct: null, updated_at: '2026-10-03T08:00:00Z',
   defaults: { company_name: 'Lifestyle Apartments', invoice_terms_days: 7, website_hold_hours: 24 },
 };
 const update = vi.fn();
 const change = vi.fn();
+vi.mock('./TwoStepCard', () => ({ TwoStepCard: () => null }));
 vi.mock('./hooks', () => ({
   useSettings: () => ({ data: settings, isLoading: false, isError: false, refetch: () => {} }),
   useUpdateSettings: () => ({ mutateAsync: update, isPending: false }),
@@ -72,6 +73,6 @@ describe('SettingsPage', () => {
     fireEvent.change(screen.getByLabelText('Payment terms (days)'), { target: { value: '14' } });
     fireEvent.change(screen.getByLabelText('Website booking hold (hours)'), { target: { value: '' } });
     fireEvent.click(save);
-    expect(update).toHaveBeenCalledWith({ invoice_terms_days: 14, website_hold_hours: null });
+    expect(update).toHaveBeenCalledWith({ invoice_terms_days: 14, website_hold_hours: null, discount_limit_pct: null });
   });
 });

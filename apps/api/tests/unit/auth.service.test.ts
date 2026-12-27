@@ -42,6 +42,11 @@ vi.mock('../../src/core/audit/audit.service.js', () => ({
   writeAuditLog: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('../../src/modules/auth/twoStep.service.js', () => ({
+  isOn: vi.fn().mockResolvedValue(false),
+  verify: vi.fn(),
+}));
+
 vi.mock('../../src/modules/auth/auth.repository.js', () => ({
   findUserByEmail:             vi.fn(),
   findUserById:                vi.fn(),
@@ -57,6 +62,7 @@ vi.mock('../../src/modules/auth/auth.repository.js', () => ({
 
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import * as twoStep from '../../src/modules/auth/twoStep.service.js';
 import * as authRepo from '../../src/modules/auth/auth.repository.js';
 import * as authService from '../../src/modules/auth/auth.service.js';
 
@@ -85,7 +91,22 @@ const META = { ip: '127.0.0.1', requestId: 'req-id-1' };
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('authService.login', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(twoStep.isOn).mockResolvedValue(false);
+  });
+
+  // (091) The password alone must get nobody a session once two-step is on.
+  it('asks for a code, and issues nothing, when two-step login is on', async () => {
+    vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+    vi.mocked(authRepo.findUserByEmail).mockResolvedValue(USER_RECORD);
+    vi.mocked(twoStep.isOn).mockResolvedValue(true);
+
+    expect(await authService.login('admin@lsp.local', 'Correct@1', META)).toEqual({ twoStepRequired: true });
+    vi.mocked(twoStep.verify).mockResolvedValue(false);
+    await expect(authService.login('admin@lsp.local', 'Correct@1', META, '000000')).rejects.toMatchObject({ statusCode: 401 });
+    expect(authRepo.saveRefreshToken).not.toHaveBeenCalled();
+  });
 
   it('returns tokens and user on valid credentials', async () => {
     vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
@@ -93,6 +114,7 @@ describe('authService.login', () => {
     vi.mocked(authRepo.findEffectivePermissions).mockResolvedValue(['contacts:read']);
 
     const result = await authService.login('admin@lsp.local', 'Correct@1', META);
+    if ('twoStepRequired' in result) throw new Error('two-step login is off for this user');
 
     expect(result.tokens.accessToken).toBe('mock.access.token');
     expect(result.tokens.rawRefreshToken).toBeTruthy();

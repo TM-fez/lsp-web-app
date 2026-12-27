@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { CalendarPlus, CheckCircle2, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +14,10 @@ import { housekeepingTone, taskActionLabel } from '@/features/cockpit/status';
 import { summarize } from '@/features/cockpit/board';
 import type { HousekeepingAction } from '@/lib/api/housekeeping';
 import type { CockpitGuestCard, HousekeepingTaskStatus, Reservation } from '@/types';
+import { NeedsAnswerList } from '@/features/stays/NeedsAnswerList';
+import { useNeedsAnswer } from '@/features/stays/hooks';
+import { useCashBoard } from '@/features/cash/hooks';
+import { formatMoney } from '@/lib/utils/money';
 import { useLiveBookings } from './hooks';
 import { useDeskPanels } from './panels';
 import { BookingRow } from './BookingRow';
@@ -23,6 +28,9 @@ const NEXT_CLEAN_STEP: Record<Exclude<HousekeepingTaskStatus, 'DONE'>, Housekeep
   CLEANING: 'inspect',
   INSPECTED: 'ready',
 };
+
+/** A backlog must not push today's own departures and arrivals off the screen. */
+const ASKED_AT_FIRST = 5;
 
 /** The cockpit's guest card in the shape every Desk booking row takes. */
 function asBooking(c: CockpitGuestCard): Pick<
@@ -61,6 +69,9 @@ export function TodayPage() {
   const { newBooking, openBooking, openUnit } = useDeskPanels();
   const board = useCockpitBoard();
   const website = useLiveBookings({ status: 'PENDING', source: 'WEBSITE' }, hasPerm('reservations.read'));
+  const [showAllAsked, setShowAllAsked] = useState(false);
+  const answers = useNeedsAnswer(hasPerm('reservations.read'));
+  const cash = useCashBoard(hasPerm('cash.take'));
   const checkIn = useCheckIn();
   const clean = useHousekeepingTransition();
 
@@ -94,7 +105,13 @@ export function TodayPage() {
   const canCheckIn = hasPerm('checkins.create');
   const canCheckOut = hasPerm('checkins.update');
   const canClean = hasPerm('housekeeping.update');
-  const toDo = data.departures.length + data.housekeeping_queue.length + data.arrivals.length + waiting.length;
+  // Asked once: a booking under "Needs an answer" is not also an arrival or a departure of today.
+  const asked = answers.data ?? [];
+  const askedIds = new Set(asked.map((r) => r.id));
+  const departures = data.departures.filter((c) => !askedIds.has(c.reservation_id));
+  const arrivals = data.arrivals.filter((c) => !askedIds.has(c.reservation_id));
+  const holding = (cash.data?.in_hand ?? []).find((h) => h.user_id === user?.id)?.amount ?? 0;
+  const toDo = asked.length + departures.length + data.housekeeping_queue.length + arrivals.length + waiting.length;
 
   return (
     <div className="flex flex-col gap-8">
@@ -120,13 +137,30 @@ export function TodayPage() {
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="flex flex-col gap-8 lg:col-span-2">
+          {answers.isError && (
+            <p className="text-sm text-terra">
+              Couldn’t load the bookings that need an answer.{' '}
+              <button type="button" className="underline" onClick={() => answers.refetch()}>Try again</button>
+            </p>
+          )}
+          {asked.length > 0 && (
+            <Section title="Needs an answer" count={asked.length} empty="" hint="Nobody has told the app what happened to these.">
+              <NeedsAnswerList rows={showAllAsked ? asked : asked.slice(0, ASKED_AT_FIRST)} />
+              {asked.length > ASKED_AT_FIRST && (
+                <Button variant="ghost" className="mt-2" onClick={() => setShowAllAsked((v) => !v)}>
+                  {showAllAsked ? 'Show fewer' : `Show all ${asked.length}`}
+                </Button>
+              )}
+            </Section>
+          )}
+
           <Section
             step="1"
             title="Leaving"
-            count={data.departures.length}
+            count={departures.length}
             empty="Nobody is due to leave."
           >
-            {data.departures.map((c) => (
+            {departures.map((c) => (
               <BookingRow
                 key={c.occupancy_id ?? c.reservation_id}
                 booking={asBooking(c)}
@@ -188,8 +222,8 @@ export function TodayPage() {
             })}
           </Section>
 
-          <Section step="3" title="Arriving" count={data.arrivals.length} empty="Nobody else is due to arrive.">
-            {data.arrivals.map((c) => {
+          <Section step="3" title="Arriving" count={arrivals.length} empty="Nobody else is due to arrive.">
+            {arrivals.map((c) => {
               const unit = unitById.get(c.room_id);
               const notReady = unit && unit.housekeeping_status !== 'READY';
               const late = lateNote(daysBetween(c.check_in_date, today), 'Was due');
@@ -242,6 +276,11 @@ export function TodayPage() {
         </div>
 
         <aside className="flex flex-col gap-8">
+          {holding > 0 && (
+            <Link to="/cash" className="rounded-md border border-line bg-paper p-4 text-sm text-ink hover:border-ink">
+              You are holding <strong>{formatMoney(holding)}</strong> in cash. Give it to Accounts or a manager to count.
+            </Link>
+          )}
           <Section title="Staying tonight" count={data.in_house.length} empty="Nobody is staying tonight.">
             {data.in_house.map((c) => (
               <BookingRow key={c.occupancy_id ?? c.reservation_id} booking={asBooking(c)} />
