@@ -18,6 +18,8 @@ interface Props {
   action?: ReactNode;
   /** A short note in terra under the dates — "2 days late", "website booking". */
   note?: string;
+  /** A tick box in front of the line, for lists where several can be answered at once. */
+  lead?: ReactNode;
 }
 
 /**
@@ -25,7 +27,7 @@ interface Props {
  * guest's name opens the guest. Every list the front desk reads is built from this row, so a
  * booking looks and behaves the same whether it was found on Today, in Bookings or on a card.
  */
-export function BookingRow({ booking, hideGuest, action, note }: Props) {
+export function BookingRow({ booking, hideGuest, action, note, lead }: Props) {
   const { openBooking, openGuest } = useDeskPanels();
   const status = stayStatus(booking);
   const money = moneyBadge(booking);
@@ -38,6 +40,7 @@ export function BookingRow({ booking, hideGuest, action, note }: Props) {
       onClick={() => openBooking(booking.id)}
       className="group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-1 py-3 last:border-b-0 hover:bg-cream-2/60"
     >
+      {lead && <div className="flex items-center" onClick={(e) => e.stopPropagation()}>{lead}</div>}
       <div className="min-w-0 flex-1">
         {!hideGuest && (
           <button
@@ -70,12 +73,12 @@ export function BookingRow({ booking, hideGuest, action, note }: Props) {
         </button>
         {note && <div className="text-[12px] text-terra">{note}</div>}
       </div>
-      <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+      <div className="flex flex-wrap items-center gap-2 [&_button]:whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
         <Badge tone={status.tone}>{status.label}</Badge>
         {money && <Badge tone={money.tone}>{money.label}</Badge>}
         {action}
       </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-faint transition-transform group-hover:translate-x-0.5" />
+      <ChevronRight className="hidden h-4 w-4 shrink-0 text-faint sm:block transition-transform group-hover:translate-x-0.5" />
     </div>
   );
 }

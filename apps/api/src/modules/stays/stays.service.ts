@@ -1,10 +1,12 @@
 import type { Kysely, Transaction } from 'kysely';
 import type { Database, ReservationRow } from '../../db/types.js';
+import { inTransaction } from '../../core/db/transaction.js';
 import { AppError } from '../../core/errors/AppError.js';
+import { logger } from '../../core/logger.js';
 import { todayInPropertyTZ } from '../../core/time.js';
 import { monthlySchedule, scheduleStatus } from '../../core/money/longStay.js';
 import { activeChargesTotal, moveAgreedTotal } from '../../core/money/stayTotal.js';
-import { describeThebe, paidToDate } from '../../core/money/folio.js';
+import { describeThebe, lockReservation, paidToDate } from '../../core/money/folio.js';
 import type { ContactViewer } from '../../core/scope/contactScope.js';
 import { PricingRepository } from '../pricing/pricing.repository.js';
 import { PricingService } from '../pricing/pricing.service.js';
@@ -14,6 +16,9 @@ import { RoomsRepository } from '../rooms/rooms.repository.js';
 import { StaysRepository } from './stays.repository.js';
 import type {
   AddChargeDTO,
+  AnswerManyDTO,
+  GroupAnswer,
+  GroupAnswerRow,
   NewPastStayDTO,
   RecordStayDTO,
   SetPriceDTO,
@@ -62,13 +67,14 @@ export class StaysService {
 
   /** "They stayed": turn a booking nobody checked in into the finished stay it was. */
   async recordStay(id: string, dto: RecordStayDTO, meta: StaysRequestMeta): Promise<ReservationRow> {
-    return this.db.transaction().execute(async (trx) => {
+    return inTransaction(this.db, async (trx) => {
       const { repository, service } = bookingsOn(trx);
       const booking = await repository.findById(id);
       if (!booking) throw AppError.notFound('That booking could not be found.');
       const checkIn = dto.check_in_date ?? day(booking.check_in_date);
       const checkOut = dto.check_out_date ?? day(booking.check_out_date);
       this.assertPast(checkIn, checkOut);
+      await this.repo.lockUnitHistory(trx, booking.room_id);
       await this.assertUnitWasFree(trx, booking.room_id, checkIn, checkOut, id);
 
       const waiting = (now: ReservationRow) => {
@@ -116,6 +122,65 @@ export class StaysService {
     });
   }
 
+  /** What one press for several old bookings would do to each of them. Read-only. */
+  async previewAnswers(ids: string[], answer: GroupAnswer, propertyId: string): Promise<GroupAnswerRow[]> {
+    const rows: GroupAnswerRow[] = [];
+    for (const id of ids) rows.push(await this.oneOfMany(id, () => this.judge(this.db, id, answer, propertyId)));
+    return rows;
+  }
+
+  /**
+   * (Group answers) "They all stayed" / "None of them came" — a person's answer, given once for
+   * several bookings. Each booking is its own transaction through the very same code as its own
+   * button, so one that can't be answered stays on the list and never undoes the others, and
+   * pressing twice changes nothing: the second time every booking is already answered.
+   */
+  async answerMany(dto: AnswerManyDTO, meta: StaysRequestMeta, propertyId: string): Promise<GroupAnswerRow[]> {
+    const rows: GroupAnswerRow[] = [];
+    for (const id of dto.ids) {
+      rows.push(
+        await this.oneOfMany(id, () =>
+          this.db.transaction().execute(async (trx) => {
+            const { repository, service } = bookingsOn(trx);
+            // Unit first, booking second — the order recordStay and undo take them in.
+            const booking = await repository.findById(id);
+            if (booking && dto.answer === 'STAYED') await this.repo.lockUnitHistory(trx, booking.room_id);
+            await lockReservation(trx, id);
+            // Judged again under the lock: a payment may have landed since the question was shown.
+            const now = await this.judge(trx, id, dto.answer, propertyId);
+            if (now.left_out) return now;
+            if (dto.answer === 'NO_SHOW') {
+              await service.markNoShow(id, meta, propertyId);
+              return now;
+            }
+            if (now.owed_amount > 0 && !dto.confirm_unpaid) {
+              return { ...now, left_out: `${describeThebe(now.owed_amount)} is still owed. Say that’s right before it is recorded.` };
+            }
+            await new StaysService(trx).recordStay(id, { guest_count: 1 }, meta);
+            return { ...now, owed_amount: (await service.getFolio(id)).outstanding_amount };
+          })
+        )
+      );
+    }
+    return rows;
+  }
+
+  /** Take back a group answer, booking by booking, by the same rules as the booking's own Undo. */
+  async undoMany(ids: string[], meta: StaysRequestMeta, propertyId: string, isManager: boolean): Promise<GroupAnswerRow[]> {
+    const { service } = bookingsOn(this.db);
+    const rows: GroupAnswerRow[] = [];
+    for (const id of ids) {
+      rows.push(
+        await this.oneOfMany(id, async () => {
+          await service.getReservationById(id, propertyId);
+          await this.undo(id, meta, isManager);
+          return { id, left_out: null, owed_amount: 0 };
+        })
+      );
+    }
+    return rows;
+  }
+
   /**
    * A stay that was never in the app. Written straight as CHECKED_OUT: it never passes through
    * CONFIRMED, so invariant 3's short list of who may confirm is untouched. The money is priced
@@ -134,6 +199,7 @@ export class StaysService {
       if ((await repository.roomPropertyId(dto.room_id)) !== propertyId) {
         throw AppError.badRequest('That unit is not in this property.');
       }
+      await this.repo.lockUnitHistory(trx, dto.room_id);
       await this.assertUnitWasFree(trx, dto.room_id, dto.check_in_date, dto.check_out_date, null);
       const created = await repository.create(
         {
@@ -362,6 +428,46 @@ export class StaysService {
 
   // ── the rules, once each ───────────────────────────────────────────────────────────────
 
+  /**
+   * May this booking be answered along with others? Only a finished stay still waiting for its
+   * answer. Anything where money needs a person's eye is left for its own button: a paid guest
+   * "who never came" (is it kept or refunded?), a Booking.com guest (often paid there, and
+   * Booking.com decides), and a stay with no price (recording it would quietly bill nothing).
+   */
+  private async judge(db: Kysely<Database>, id: string, answer: GroupAnswer, propertyId: string): Promise<GroupAnswerRow> {
+    const { service } = bookingsOn(db);
+    const leave = (left_out: string): GroupAnswerRow => ({ id, left_out, owed_amount: 0 });
+    const booking = await service.getReservationById(id, propertyId);
+    if (booking.status !== 'PENDING' && booking.status !== 'CONFIRMED') return leave('Somebody has already answered this one.');
+    const checkIn = day(booking.check_in_date);
+    const checkOut = day(booking.check_out_date);
+    if (checkOut > todayInPropertyTZ()) return leave('This stay isn’t over yet.');
+
+    const folio = await service.getFolio(id, propertyId);
+    if (answer === 'NO_SHOW') {
+      if (folio.paid_amount > 0) return leave(`${describeThebe(folio.paid_amount)} was paid. Open it and decide about the money.`);
+      if (booking.source === 'BOOKING_COM') return leave('This guest came through Booking.com, so check there first. Answer it on its own.');
+      return { id, left_out: null, owed_amount: 0 };
+    }
+    if (folio.total_source === 'PRICED' && folio.total_amount === 0) {
+      return leave('This stay has no price, so there would be no bill. Answer it on its own.');
+    }
+    await this.assertUnitWasFree(db, booking.room_id, checkIn, checkOut, id);
+    return { id, left_out: null, owed_amount: folio.outstanding_amount };
+  }
+
+  /** One booking's refusal is a line in the answer, never the end of the others' turn. */
+  private async oneOfMany(id: string, run: () => Promise<GroupAnswerRow>): Promise<GroupAnswerRow> {
+    try {
+      return await run();
+    } catch (err) {
+      if (err instanceof AppError && err.statusCode === 404) return { id, left_out: 'This booking could not be found.', owed_amount: 0 };
+      if (err instanceof AppError && err.statusCode < 500) return { id, left_out: err.message, owed_amount: 0 };
+      logger.error({ err, reservationId: id }, '[group answer] a booking failed');
+      return { id, left_out: 'Something went wrong with this one. Try it on its own.', owed_amount: 0 };
+    }
+  }
+
   private assertPast(checkIn: string, checkOut: string): void {
     if (checkIn >= checkOut) throw AppError.badRequest('The leaving day must be after the arrival day.');
     if (checkOut > todayInPropertyTZ()) {
@@ -370,10 +476,9 @@ export class StaysService {
   }
 
   private async assertUnitWasFree(
-    trx: Transaction<Database>, roomId: string, checkIn: string, checkOut: string, exceptId: string | null
+    db: Kysely<Database>, roomId: string, checkIn: string, checkOut: string, exceptId: string | null
   ): Promise<void> {
-    await this.repo.lockUnitHistory(trx, roomId);
-    const other = await this.repo.sameNights(trx, roomId, checkIn, checkOut, exceptId);
+    const other = await this.repo.sameNights(db, roomId, checkIn, checkOut, exceptId);
     if (!other) return;
     throw AppError.conflict(
       other.status === 'BLOCKED'

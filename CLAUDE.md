@@ -411,6 +411,9 @@ money badge (`stayStatus` / `moneyBadge` in `features/reservations/util.ts`) —
 recorded and guests past their leaving day (`GET /stays/needs-answer`). The night check closes only an
 *unpaid* booking whose guest never came, and only after asking for two days (`ANSWER_DAYS`); money on it, Booking.com, or a guest checked in means it waits for a person.
 Nobody is ever checked out automatically. Bookings from before `app_settings.night_check_from` are only asked about.
+**Several at once** (`/stays/answer-many`, max 40): only stays that are over, only on a person's press, each its
+own transaction through the same code as its own button. The server leaves out what money makes a judgement call
+(`judge` in `stays.service.ts`): paid or Booking.com guests who "never came", stays with no price, unit clashes.
 (b) **Past stays**: "They stayed" on an old booking, or "Record a past stay" from nothing. Both, and a
 no-show, can be undone (`/stays/:id/undo`) for 7 days by anyone who edits bookings, after that by a manager.
 (c) **Extras, hand-set prices and write-offs** move the folio total under the booking lock and end in

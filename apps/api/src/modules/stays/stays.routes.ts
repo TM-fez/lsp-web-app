@@ -10,7 +10,9 @@ import { requireActiveProperty } from '../../core/scope/activeProperty.js';
 import { propertyOfReservation, propertyOfRoom, requireInActiveProperty } from '../../core/scope/propertyOf.js';
 import { StaysController } from './stays.controller.js';
 import { StaysService } from './stays.service.js';
-import { AddChargeSchema, NewPastStaySchema, RecordStaySchema, SetPriceSchema, WaiveChargeSchema, WriteOffSchema } from './stays.types.js';
+import {
+  AddChargeSchema, AnswerManySchema, NewPastStaySchema, RecordStaySchema, SetPriceSchema, UndoManySchema, WaiveChargeSchema, WriteOffSchema,
+} from './stays.types.js';
 
 async function propertyOfCharge(dbi: Kysely<Database>, id: string): Promise<string | null> {
   const res = await sql<{ reservation_id: string }>`SELECT reservation_id FROM stay_charges WHERE id = ${id}`.execute(dbi);
@@ -31,6 +33,12 @@ export function createStaysRouter(dbInstance = db): Router {
   router.get('/overrides', authorize('invoices.read'), controller.overrides);
   // A cleaner picks a UNIT, not a booking; this says whose stay the charge or the cash is for.
   router.get('/unit/:roomId', authorizeAny('stay_charges.create', 'cash.take'), unitMine, controller.stayInUnit);
+
+  // Several old bookings, one answer. Each id is checked against the active property in the service.
+  // No idempotent(): answering twice changes nothing, and answering again after an Undo must work.
+  router.get('/answer-preview', authorize('reservations.update'), controller.previewAnswers);
+  router.post('/answer-many', authorize('reservations.update'), validateBody(AnswerManySchema), controller.answerMany);
+  router.post('/undo-many', authorize('reservations.update'), validateBody(UndoManySchema), controller.undoMany);
 
   router.post('/past', authorize('reservations.create'), validateBody(NewPastStaySchema), idempotent(dbInstance), controller.recordNewPastStay);
   router.post('/charges/:id/waive', authorize('stay_charges.waive'), chargeMine, validateBody(WaiveChargeSchema), controller.waiveCharge);
