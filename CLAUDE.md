@@ -381,13 +381,17 @@ export function useCreateRoom() {
 - `components/ui/` is hand-written shadcn-*style*, not CLI-generated. `Dialog` is styled as a
   right-side drawer — hence `*FormDrawer.tsx`.
 
-**Six places, one frame (Review 2026-12).** ✅ Owner decision: fewer screens, nothing removed. The
+**Seven places, one frame (Review 2026-12).** ✅ Owner decision: fewer screens, nothing removed. The
 sidebar, the Operations / Finance / Admin switch, the classic cockpit and the separate reservations
 page are gone. Everything signed-in renders inside `DeskShell` (`features/desk/`): **Today, Bookings,
-Units, Guests, Money, Settings**, each with tabs. `PLACES` in `components/layout/nav.ts` is the only
-menu definition — a new screen is a *tab of one of the six*, never a seventh place, and its `perm`
+Calendar, Units, Guests, Money, Settings**, each with tabs (Calendar went back into the top menu at the owner’s request, 2026-12-28). `PLACES` in `components/layout/nav.ts` is the only
+menu definition — a new screen is a *tab of an existing place*, never an eighth, and its `perm`
 drives the menu, the route guard and the browser-tab title. A place shows only if the person can open
 one of its perm-gated tabs. Screens kept their old URLs; `/desk*` and `/reservations(/:id)` redirect.
+**Money draws its eleven screens as five tabs** (2026-12-28): Owed (Overview, Invoices, Overrides),
+Payments & cash, Costs (Repair costs, Operating costs), Payroll, Reports (Reports, Owner statements,
+Trends). `group` on a tab is only a heading — permission stays per screen, and `groupsOf` runs after
+the permission filter. Unpaid invoices are listed once, under Invoices (`/invoices?show=unpaid`).
 Notifications link to `/reservations/<id>` and `/maintenance/<id>`, which open that record in place.
 - **Today (`/`) is the first screen after login**, in the order the day happens (leaving → units being
   readied → arriving → website). Every live list refreshes itself (`DESK_LIVE_MS`).
@@ -415,11 +419,16 @@ money badge (`stayStatus` / `moneyBadge` in `features/reservations/util.ts`) —
 recorded and guests past their leaving day (`GET /stays/needs-answer`). The night check closes only an
 *unpaid* booking whose guest never came, and only after asking for two days (`ANSWER_DAYS`); money on it, Booking.com, or a guest checked in means it waits for a person.
 Nobody is ever checked out automatically. Bookings from before `app_settings.night_check_from` are only asked about.
-(b) **Past stays**: "They stayed" on an old booking, or "Record a past stay" from nothing. Both, and a
+**Several at once** (`/stays/answer-many`, max 40): only on a person's press, never a guest still checked in, each
+its own transaction through the same code as its own button. The server leaves out what money makes a judgement call
+(`judge` in `stays.service.ts`): paid or Booking.com guests who "never came", stays with no price, unit clashes.
+(b) **Past stays** (Bookings filter, `GET /reservations?stage=past`) goes by the calendar: once the leaving day
+comes a booking moves there by itself, answered or not — moving it never says whether they came or changes money.
+"They stayed" on an old booking, or "Record a past stay" from nothing. Both, and a
 no-show, can be undone (`/stays/:id/undo`) for 7 days by anyone who edits bookings, after that by a manager.
 (c) **Extras, hand-set prices and write-offs** move the folio total under the booking lock and end in
 `reconcileReceivable`, like every other money writer (`modules/stays`). Nothing is deleted: a waived
-extra stays on the bill crossed out. All of them, and discounts, show in Money → Overrides with who and why.
+extra stays on the bill crossed out. All of them, and discounts, show in Money → Owed → Overrides with who and why.
 (d) **Cash has a holder**: every CASH payment belongs to whoever took it until someone *else* counts it
 (`modules/cash`), then it is banked with a slip number. A cleaner sees only their own cash, and never what a guest owes.
 (e) `app_settings.discount_limit_pct`: discounts up to it need no approval; empty = always ask.

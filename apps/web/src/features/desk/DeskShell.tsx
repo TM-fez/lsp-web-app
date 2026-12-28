@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { useActivePropertyStore } from '@/store/activeProperty';
@@ -10,14 +10,16 @@ import { LifestyleMark } from '@/components/brand/LifestyleMark';
 import { PropertySwitcher } from '@/components/layout/PropertySwitcher';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { RouteGuard } from '@/components/layout/RouteGuard';
-import { placesFor, titleForPath, whereIs, type Place } from '@/components/layout/nav';
+import { groupsOf, placesFor, titleForPath, whereIs, type Place } from '@/components/layout/nav';
 import { DeskPanelsProvider } from './DeskPanels';
 
 /**
- * The one frame around every signed-in screen: up to six places along the top (along the bottom
- * on a phone, where a thumb reaches them), and the current place's tabs under them. It replaced
+ * The one frame around every signed-in screen: up to seven places along the top (along the bottom
+ * on a phone or upright tablet, where a thumb reaches them), and the current place's tabs under them. It replaced
  * the sidebar and its Operations / Finance / Admin switch — staff had to know which of three
  * menus held a screen before they could look for it.
+ *
+ * (2026-12-28) A tab that holds several screens (Money) gets a second, quieter row under it.
  */
 export function DeskShell() {
   const hasPerm = useAuthStore((s) => s.hasPerm);
@@ -29,6 +31,8 @@ export function DeskShell() {
   const places = placesFor(hasPerm);
   const here = whereIs(pathname);
   const tabs = places.find((p) => p.id === here?.place.id)?.tabs ?? [];
+  const groups = groupsOf(tabs);
+  const group = groups.find((g) => g.screens.some((t) => t.to === here?.tab.to));
 
   useEffect(() => {
     document.title = titleForPath(pathname);
@@ -52,7 +56,7 @@ export function DeskShell() {
           <Link to="/" className="flex shrink-0 items-center" title="Home">
             <LifestyleMark className="h-7 w-7" />
           </Link>
-          <nav aria-label="Main" className="ml-2 hidden items-center gap-1 md:flex">
+          <nav aria-label="Main" className="ml-2 hidden items-center gap-1 lg:flex">
             {places.map((p) => (
               <PlaceLink key={p.id} place={p} active={p.id === here?.place.id} />
             ))}
@@ -75,29 +79,50 @@ export function DeskShell() {
           </div>
         </header>
 
-        {tabs.length > 1 && (
+        {groups.length > 1 && (
           <nav
             aria-label={here!.place.label}
-            className="flex shrink-0 gap-5 overflow-x-auto border-b border-line bg-paper px-4 md:px-8"
+            className="flex shrink-0 gap-4 overflow-x-auto border-b border-line bg-paper px-4 md:gap-5 md:px-8"
           >
-            {tabs.map((t) => (
-              <NavLink
-                key={t.to}
-                to={t.to}
-                className={({ isActive }) =>
-                  cn(
-                    'whitespace-nowrap border-b-2 py-2.5 text-sm',
-                    isActive ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink',
-                  )
-                }
+            {groups.map((g) => (
+              <Link
+                key={g.label}
+                to={g.screens[0]!.to}
+                // "page" only when the link IS this page; with several screens the row below says which.
+                aria-current={g !== group ? undefined : g.screens.length > 1 ? 'true' : 'page'}
+                className={cn(
+                  'whitespace-nowrap border-b-2 py-2.5 text-sm',
+                  g === group ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink',
+                )}
               >
-                {t.label}
-              </NavLink>
+                {g.label}
+              </Link>
             ))}
           </nav>
         )}
 
-        <main className="min-h-0 flex-1 overflow-auto px-4 py-5 pb-24 md:px-8 md:py-7 md:pb-7">
+        {group && group.screens.length > 1 && (
+          <nav
+            aria-label={`${here!.place.label}: ${group.label}`}
+            className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-cream px-2 py-1.5 md:px-6"
+          >
+            {group.screens.map((t) => (
+              <Link
+                key={t.to}
+                to={t.to}
+                aria-current={t.to === here?.tab.to ? 'page' : undefined}
+                className={cn(
+                  'whitespace-nowrap rounded-md px-2 py-1.5 text-[13px]',
+                  t.to === here?.tab.to ? 'bg-cream-2 text-ink' : 'text-muted hover:text-ink',
+                )}
+              >
+                {t.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+
+        <main className="min-h-0 flex-1 overflow-auto px-4 py-5 pb-24 md:px-8 md:py-7 md:pb-24 lg:pb-7">
           <div className="mx-auto max-w-[84rem]">
             <RouteGuard>
               <Outlet />
@@ -105,7 +130,7 @@ export function DeskShell() {
           </div>
         </main>
 
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper md:hidden">
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper lg:hidden">
           {places.map((p) => {
             const Icon = p.icon;
             const active = p.id === here?.place.id;
@@ -115,7 +140,7 @@ export function DeskShell() {
                 to={p.tabs[0]!.to}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px]',
+                  'flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[10px] sm:text-[11px]',
                   active ? 'text-forest' : 'text-muted',
                 )}
               >
@@ -146,11 +171,11 @@ function PlaceLink({ place, active }: { place: Place; active: boolean }) {
       to={place.tabs[0]!.to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm lg:px-3',
+        'inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm xl:px-3',
         active ? 'bg-ink text-cream' : 'text-char hover:bg-cream-2',
       )}
     >
-      <Icon className="hidden h-4 w-4 lg:block" />
+      <Icon className="hidden h-4 w-4 xl:block" />
       {place.label}
     </Link>
   );

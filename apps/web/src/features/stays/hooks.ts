@@ -1,17 +1,21 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addCharge,
+  answerMany,
   getNeedsAnswer,
   getOverrides,
   getStayBill,
   getStayInUnit,
+  previewAnswers,
   recordPastStay,
   recordStay,
   setStayPrice,
   undoClosed,
+  undoMany,
   waiveCharge,
   writeOff,
   type AddChargeInput,
+  type GroupAnswer,
   type NewPastStayInput,
   type RecordStayInput,
 } from '@/lib/api/stays';
@@ -34,6 +38,37 @@ export function useInvalidateStays() {
 
 export function useNeedsAnswer(enabled = true) {
   return useQuery({ queryKey: [...STAYS_KEY, 'needs-answer'], queryFn: getNeedsAnswer, refetchInterval: LIVE_MS, enabled });
+}
+
+/** Always asked afresh: it is what the person is about to agree to. */
+export function useAnswerPreview(ids: string[], answer: GroupAnswer, enabled: boolean) {
+  return useQuery({
+    queryKey: [...STAYS_KEY, 'answer-preview', answer, ids],
+    queryFn: () => previewAnswers(ids, answer),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+// No success toast on these two: the box they are pressed in says what happened, booking by booking.
+export function useAnswerMany() {
+  const invalidate = useInvalidateStays();
+  return useMutation({
+    mutationFn: ({ ids, answer }: { ids: string[]; answer: GroupAnswer }) => answerMany(ids, answer),
+    onError: (e) => toast.error(errMessage(e)),
+    // Settled, not success: a reply lost on the way back may still have answered some of them.
+    onSettled: invalidate,
+  });
+}
+
+export function useUndoMany() {
+  const invalidate = useInvalidateStays();
+  return useMutation({
+    mutationFn: (ids: string[]) => undoMany(ids),
+    onError: (e) => toast.error(errMessage(e)),
+    onSettled: invalidate,
+  });
 }
 
 export function useOverrides(page: number) {

@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useAuthStore } from '@/store/auth';
 
@@ -23,7 +24,7 @@ import { OperatingExpensesPage } from './OperatingExpensesPage';
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><OperatingExpensesPage /></QueryClientProvider>);
+  return render(<MemoryRouter><QueryClientProvider client={qc}><OperatingExpensesPage /></QueryClientProvider></MemoryRouter>);
 }
 
 describe('OperatingExpensesPage', () => {

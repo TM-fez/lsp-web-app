@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useSmallScreen } from '@/lib/utils/useSmallScreen';
 import { FileText, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import { formatMoney, thebeToPula, pulaToThebe } from '@/lib/utils/money';
 import { fullRefundMessage } from '@/lib/api/errors';
 import { newIdempotencyKey } from '@/lib/api/idempotency';
 import { AmountError } from '@/components/ui/amount-error';
+import { calendarDay, propertyDay, todayISO } from '@/lib/utils/date';
 import { cn } from '@/lib/utils/cn';
 import { Pager } from '@/components/ui/pager';
 import { useInvoices, useSettleInvoice, useRefundInvoice, useActiveQuotes, useIssueInvoice } from './hooks';
@@ -34,6 +36,10 @@ const FILTERS: { key: Tab; label: string }[] = [
   { key: 'REFUNDED', label: 'Refunded' },
   { key: 'VOID', label: 'Void' },
 ];
+// Who owes us, so the debt that has waited longest comes first.
+const OWED_TABS: Tab[] = ['OUTSTANDING', 'INCOMING', 'OVERDUE'];
+/** `?show=unpaid` opens that filter, so the Overview's buttons land on the right list. */
+const showKey = (f: { label: string }) => f.label.toLowerCase();
 const STATUS_TABS: Partial<Record<Tab, InvoiceStatus>> = { PAID: 'PAID', REFUNDED: 'REFUNDED', VOID: 'VOID' };
 
 const kindTone = { DEPOSIT: 'blue', BALANCE: 'slate', REFUND: 'amber' } as const;
@@ -52,13 +58,33 @@ function fmtDay(ymd: string): string {
   return new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
+const DAY_MS = 86_400_000;
+const daysSince = (ymd: string) => Math.round((Date.parse(todayISO()) - Date.parse(ymd)) / DAY_MS);
+const isOpen = (inv: Invoice) => (inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID') && inv.kind !== 'REFUND';
+
+/** How long an unpaid invoice has waited ("issued 100 days ago"). Nothing once it is settled. */
+function ageOf(inv: Invoice): string | null {
+  if (!isOpen(inv)) return null;
+  const days = daysSince(propertyDay(inv.created_at));
+  return days <= 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`;
+}
+
+function lateBy(inv: Invoice): string | null {
+  if (!inv.is_overdue || !inv.due_date) return null;
+  const days = daysSince(calendarDay(inv.due_date));
+  return days === 1 ? '1 day late' : `${days} days late`;
+}
+
 export function InvoicesPage() {
   const hasPerm = useAuthStore((s) => s.hasPerm);
   const canSettle = hasPerm('invoices.update');
   const canRefund = hasPerm('invoices.refund');
   const canIssue = hasPerm('invoices.create');
 
-  const [filter, setFilter] = useState<Tab>('ALL');
+  // The filter lives in the address, so a link can open it and Back returns to it.
+  const [params, setParams] = useSearchParams();
+  const filter = FILTERS.find((f) => showKey(f) === params.get('show'))?.key ?? 'ALL';
+  const setFilter = (f: (typeof FILTERS)[number]) => setParams(f.key === 'ALL' ? {} : { show: showKey(f) }, { replace: true });
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
@@ -77,6 +103,7 @@ export function InvoicesPage() {
     outstanding: filter === 'OUTSTANDING' ? true : undefined,
     overdue: filter === 'OVERDUE' ? true : undefined,
     incoming: filter === 'INCOMING' ? true : undefined,
+    oldest_first: OWED_TABS.includes(filter) ? true : undefined,
     search: search || undefined,
     from: from && !rangeInvalid ? from : undefined,
     to: to && !rangeInvalid ? to : undefined,
@@ -145,7 +172,7 @@ export function InvoicesPage() {
   };
 
   const invoices = data?.data ?? [];
-  // (R6 #10) Below 640 px the table becomes one card per invoice — see useSmallScreen.
+  // (R6 #10) Below 1024 px the table becomes one card per invoice — see useSmallScreen.
   const small = useSmallScreen();
 
   // The same three actions on the table row and on the phone card.
@@ -196,7 +223,7 @@ export function InvoicesPage() {
           <button
             key={f.key}
             type="button"
-            onClick={() => setFilter(f.key)}
+            onClick={() => setFilter(f)}
             className={cn(
               'rounded-full border px-3.5 py-1.5 text-xs transition-[background-color,color,border-color] duration-300',
               filter === f.key ? 'border-forest bg-forest text-cream' : 'border-line bg-paper text-char hover:border-ink',
@@ -300,9 +327,9 @@ export function InvoicesPage() {
                     {' · '}
                   </span>
                 )}
-                <span>Issued {fmtDate(inv.created_at)}</span>
+                <span>Issued {fmtDate(inv.created_at)}{ageOf(inv) && ` (${ageOf(inv)})`}</span>
                 {inv.due_date && inv.kind !== 'REFUND' && (
-                  <span className={cn(inv.is_overdue && 'text-terra')}> · Due {fmtDay(inv.due_date)}</span>
+                  <span className={cn(inv.is_overdue && 'text-terra')}> · Due {fmtDay(inv.due_date)}{lateBy(inv) && ` (${lateBy(inv)})`}</span>
                 )}
               </div>
               <div className="mt-3 flex flex-wrap justify-end gap-2">{actionsFor(inv)}</div>
@@ -370,12 +397,16 @@ export function InvoicesPage() {
                       <div className="mt-0.5 text-xs text-muted">{formatMoney(inv.refunded_amount, inv.currency)} refunded</div>
                     )}
                   </td>
-                  <td className="px-4 py-3.5 text-muted">{fmtDate(inv.created_at)}</td>
+                  <td className="px-4 py-3.5 text-muted">
+                    {fmtDate(inv.created_at)}
+                    {ageOf(inv) && <div className="whitespace-nowrap text-xs">{ageOf(inv)}</div>}
+                  </td>
                   <td className={cn('px-4 py-3.5', inv.is_overdue ? 'text-terra' : 'text-muted')}>
                     {inv.due_date && inv.kind !== 'REFUND' ? fmtDay(inv.due_date) : '—'}
+                    {lateBy(inv) && <div className="whitespace-nowrap text-xs">{lateBy(inv)}</div>}
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="flex justify-end gap-2">{actionsFor(inv)}</div>
+                    <div className="flex justify-end gap-2 whitespace-nowrap">{actionsFor(inv)}</div>
                   </td>
                 </tr>
               ))}

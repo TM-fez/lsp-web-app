@@ -26,6 +26,11 @@ export function calendarDay(iso: string): string {
   return iso.slice(0, 10);
 }
 
+/** 'YYYY-MM-DD' of a MOMENT (a timestamptz such as `created_at`) on the property's calendar. */
+export function propertyDay(iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: PROPERTY_TIMEZONE }).format(new Date(iso));
+}
+
 /** Compact `MM-DD` for the cockpit rail and unit tiles. */
 export function shortDay(iso: string): string {
   const day = calendarDay(iso);

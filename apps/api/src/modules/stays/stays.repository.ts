@@ -34,7 +34,7 @@ export class StaysRepository {
                   ELSE 'PAST_STAY' END AS question,
              (CASE WHEN r.status = 'CHECKED_IN' THEN ${propertyToday()} - r.check_out_date
                    ELSE ${propertyToday()} - r.check_in_date END)::int AS days_late,
-             ${PAID}::text AS paid_amount,
+             ${PAID}::text AS paid_amount, r.folio_total_amount,
              CASE WHEN r.status <> 'CHECKED_IN' AND ${MAY_CLOSE}
                   THEN to_char(COALESCE(r.night_check_asked_on, ${propertyToday()} + 1) + ${ANSWER_DAYS}::int, 'YYYY-MM-DD')
              END AS closes_on

@@ -1,4 +1,4 @@
-import { BedDouble, CalendarDays, Settings, Sun, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { BedDouble, CalendarDays, ClipboardList, Settings, Sun, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 /** One screen inside a place. Its URL is unchanged from the old menu, so bookmarks still work. */
 export interface PlaceTab {
@@ -6,19 +6,29 @@ export interface PlaceTab {
   label: string;
   /** Permission the screen's main request needs. Absent → open to any signed-in user. */
   perm?: string;
+  /** The tab this screen sits under, when a place has too many for one row. See `groupsOf`. */
+  group?: string;
+}
+
+/** One tab as drawn: a single screen, or several that answer the same question. */
+export interface TabGroup {
+  label: string;
+  screens: PlaceTab[];
 }
 
 export interface Place {
-  id: 'today' | 'bookings' | 'units' | 'guests' | 'money' | 'settings';
+  id: 'today' | 'bookings' | 'calendar' | 'units' | 'guests' | 'money' | 'settings';
   label: string;
   icon: LucideIcon;
   tabs: PlaceTab[];
 }
 
 /**
- * (Review 2026-12) The whole menu: six places instead of twenty-four items in three workspaces.
+ * (Review 2026-12) The whole menu: seven places instead of twenty-four items in three workspaces.
  * Owner decision: fewer screens to choose between, nothing removed. Everything about a unit —
  * cleaning, repairs, its details — is a tab of Units; everything about money is a tab of Money.
+ * The calendar began as a tab of Bookings; the owner couldn’t find it there and asked for it back
+ * in the top menu (2026-12-28).
  * Someone only sees the places, and the tabs, their role can open.
  */
 export const PLACES: Place[] = [
@@ -26,12 +36,17 @@ export const PLACES: Place[] = [
   {
     id: 'bookings',
     label: 'Bookings',
-    icon: CalendarDays,
+    icon: ClipboardList,
     tabs: [
       { to: '/bookings', label: 'List', perm: 'reservations.read' },
-      { to: '/calendar', label: 'Calendar', perm: 'reservations.read' },
       { to: '/leads', label: 'Leads', perm: 'crm.leads.read' },
     ],
+  },
+  {
+    id: 'calendar',
+    label: 'Calendar',
+    icon: CalendarDays,
+    tabs: [{ to: '/calendar', label: 'Calendar', perm: 'reservations.read' }],
   },
   {
     id: 'units',
@@ -57,18 +72,20 @@ export const PLACES: Place[] = [
     id: 'money',
     label: 'Money',
     icon: Wallet,
+    // (2026-12-28) Eleven screens, drawn as five tabs. Each screen keeps its own address and its
+    // own permission — a group is only a heading, it never opens anything by itself.
     tabs: [
-      { to: '/finance', label: 'Overview', perm: 'invoices.read' },
-      { to: '/invoices', label: 'Invoices', perm: 'invoices.read' },
-      { to: '/payments', label: 'Payments', perm: 'payments.read' },
-      { to: '/cash', label: 'Cash', perm: 'cash.take' },
-      { to: '/overrides', label: 'Overrides', perm: 'invoices.read' },
-      { to: '/expenses', label: 'Expenses', perm: 'expenses.read' },
-      { to: '/operating-expenses', label: 'Operating costs', perm: 'opex.read' },
+      { to: '/finance', label: 'Overview', perm: 'invoices.read', group: 'Owed' },
+      { to: '/invoices', label: 'Invoices', perm: 'invoices.read', group: 'Owed' },
+      { to: '/overrides', label: 'Overrides', perm: 'invoices.read', group: 'Owed' },
+      { to: '/payments', label: 'Payments', perm: 'payments.read', group: 'Payments & cash' },
+      { to: '/cash', label: 'Cash', perm: 'cash.take', group: 'Payments & cash' },
+      { to: '/expenses', label: 'Repair costs', perm: 'expenses.read', group: 'Costs' },
+      { to: '/operating-expenses', label: 'Operating costs', perm: 'opex.read', group: 'Costs' },
       { to: '/payroll', label: 'Payroll', perm: 'payroll.read' },
-      { to: '/reports', label: 'Reports', perm: 'reports.read' },
-      { to: '/owners', label: 'Owner statements', perm: 'reports.read' },
-      { to: '/operations', label: 'Trends', perm: 'reports.read' },
+      { to: '/reports', label: 'Reports', perm: 'reports.read', group: 'Reports' },
+      { to: '/owners', label: 'Owner statements', perm: 'reports.read', group: 'Reports' },
+      { to: '/operations', label: 'Trends', perm: 'reports.read', group: 'Reports' },
     ],
   },
   {
@@ -111,6 +128,22 @@ export function placesFor(hasPerm: HasPerm): Place[] {
   return PLACES.map((p) => ({ ...p, tabs: inWorkOrder(p.tabs.filter((t) => !t.perm || hasPerm(t.perm)), hasPerm) })).filter((p) =>
     p.tabs.some(isWork),
   );
+}
+
+/**
+ * The tabs to draw for a place, from the screens this person can open (pass `placesFor`'s tabs).
+ * A screen with no group is a tab of its own. Built after the permission filter, so a group shows
+ * only when something in it is theirs, and its first screen is always one they can open.
+ */
+export function groupsOf(tabs: PlaceTab[]): TabGroup[] {
+  const groups: TabGroup[] = [];
+  for (const t of tabs) {
+    const label = t.group ?? t.label;
+    const existing = groups.find((g) => g.label === label);
+    if (existing) existing.screens.push(t);
+    else groups.push({ label, screens: [t] });
+  }
+  return groups;
 }
 
 /** `/` matches exactly; every other tab also owns its sub-pages (`/maintenance/all`). */

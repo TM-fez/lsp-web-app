@@ -336,7 +336,7 @@ export function MaintenanceFormDrawer({ open, onOpenChange, order, rooms, canUpd
             <div className="flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
               <span className="text-sm text-amber-800">
                 Landlord unit{order.landlord_name ? ` — ${order.landlord_name}` : ''}. Repair costs are
-                attributed to the landlord in Expenses.
+                attributed to the landlord under Repair costs.
               </span>
               {order.landlord_phone && (
                 <div className="flex shrink-0 gap-2">

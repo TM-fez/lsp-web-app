@@ -11,6 +11,9 @@ Work from the top down.
    - **They stayed** — they came and left, but nobody recorded it. Check the days, then confirm.
    - **Never came** — frees the nights.
    - **Staying longer** or **Check out** — for a guest past their leaving day.
+   - **Several old ones at once?** Tick them (or **Tick all**), then press **They all stayed** or
+     **None of them came**. The app shows what it will do before you say yes. Bookings that need a
+     closer look stay on the list, for example a guest who paid but never came.
 2. **Leaving** — check guests out.
 3. **Arriving** — check guests in.
 
@@ -18,6 +21,7 @@ Work from the top down.
 nobody came **and** nothing was paid. Everything else waits for you. It never checks a guest out by itself.
 
 **Pressed the wrong thing?** Open the booking and press **Undo**. You have 7 days; after that, ask a manager.
+Answered several at once? Press **Undo all** before you close the box, or undo them one by one from each booking.
 
 ## Reception
 
@@ -27,6 +31,7 @@ nobody came **and** nothing was paid. Everything else waits for you. It never ch
 | Take money | Open the booking → **Take payment**. The guest is emailed a receipt if we have their address |
 | Add laundry, damage, late check-out | Open the booking → **Add an extra** |
 | Record a guest who already came and went | **Bookings** → **Record a past stay** |
+| See everyone who has stayed | **Bookings** → **Past stays**. Bookings move there by themselves on the leaving day |
 | Give a discount (only before it’s confirmed) | Open the booking → **Price details**. Small ones count straight away if the owner has set a limit; bigger ones wait for a manager |
 
 ## Units: one list, one card
@@ -56,12 +61,30 @@ You only see the buttons your job allows. The old “Unit details” screen is n
 
 ## Accounts and managers
 
-- **Money → Cash** — press **Count and receive**, type what you counted. If it doesn’t match, say why.
+**Money** has up to five tabs. You only see the ones your job needs.
+
+| Tab | What is in it |
+|---|---|
+| **Owed** | **Overview** (how much is owed), **Invoices** (who owes it, mark paid, refund), **Overrides** |
+| **Payments & cash** | **Payments** (every payment, and whether it went through), **Cash** (who is holding it) |
+| **Costs** | **Repair costs** and **Operating costs** — see below |
+| **Payroll** | Salaries |
+| **Reports** | **Reports**, **Owner statements**, **Trends** |
+
+**Which cost goes where?**
+- **Repair costs** — what a contractor charged for a repair. It comes from **Units → Repairs** by itself.
+  You only approve it and match it to the bank.
+- **Operating costs** — rent, power, supplies and other bills. You add these yourself.
+- Don’t type a repair bill into Operating costs as well, or it is counted twice.
+
+**Who hasn’t paid?** **Money → Owed → Invoices → Unpaid**. The oldest is at the top.
+
+- **Money → Payments & cash → Cash** — press **Count and receive**, type what you counted. If it doesn’t match, say why.
   You can’t count your own cash; somebody else has to.
 - After the bank, type the **deposit slip number**.
-- **Money → Overrides** — every discount, price change, crossed-off extra and written-off debt: who and why.
+- **Money → Owed → Overrides** — every discount, price change, crossed-off extra and written-off debt: who and why.
 - Managers can also **set the price yourself** and take an extra off a bill. Only the admin can **write off** a debt.
-- **Money → Reports** — includes *Where guests come from*.
+- **Money → Reports → Reports** — includes *Where guests come from*.
 
 ## Safer login (please do this if you handle money)
 

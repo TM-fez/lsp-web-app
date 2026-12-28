@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 
 // Mock the data hook so the page renders a deterministic receivables snapshot
@@ -32,35 +33,31 @@ import { FinanceCockpitPage } from './FinanceCockpitPage';
 
 describe('FinanceCockpitPage', () => {
   it('renders the receivables summary, ageing and tables', () => {
-    render(<FinanceCockpitPage />);
+    render(<MemoryRouter><FinanceCockpitPage /></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Money overview' })).toBeInTheDocument();
     expect(screen.getByText('Total outstanding')).toBeInTheDocument();
     expect(screen.getByText('Refunds payable')).toBeInTheDocument();
     expect(screen.getByText('Ageing')).toBeInTheDocument();
     expect(screen.getByText('By property')).toBeInTheDocument();
-    expect(screen.getByText('Outstanding invoices')).toBeInTheDocument();
-    // Debtor properties + the oldest invoice's bill-to all render. Riverside
-    // shows twice (by-property row + the invoice's property column) — that's correct.
-    expect(screen.getAllByText('Riverside').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('INV-900')).toBeInTheDocument();
-    expect(screen.getByText('Neo Guest')).toBeInTheDocument();
+    expect(screen.getByText('Riverside')).toBeInTheDocument();
     // P350k total appears as a KPI (compact form).
     expect(screen.getAllByText('P350k').length).toBeGreaterThanOrEqual(1);
     expect(document.querySelector('svg[role="img"]')).toBeTruthy();
   });
 
   // Overdue is its own question, answered from the due date — not from age.
-  it('surfaces what is overdue, and how late each invoice is', () => {
-    render(<FinanceCockpitPage />);
+  it('surfaces what is overdue', () => {
+    render(<MemoryRouter><FinanceCockpitPage /></MemoryRouter>);
     expect(screen.getByText('Overdue')).toBeInTheDocument();
     expect(screen.getByText('1 past their due date')).toBeInTheDocument();
-    expect(screen.getByText('94d overdue')).toBeInTheDocument();
-    expect(screen.getByText('On time')).toBeInTheDocument();
   });
 
-  // The list is capped; the totals are not. Say so rather than let the table look complete.
-  it('says when the invoice table is shorter than the open-invoice count', () => {
-    render(<FinanceCockpitPage />);
-    expect(screen.getByText(/Showing the 2 oldest of 3/)).toBeInTheDocument();
+  // The unpaid invoices used to be listed here as well as under Invoices. One list now, so this
+  // screen sends you to it with the right filter already on.
+  it('links to the unpaid list instead of repeating it', () => {
+    render(<MemoryRouter><FinanceCockpitPage /></MemoryRouter>);
+    expect(screen.queryByText('INV-900')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See unpaid (3)' })).toHaveAttribute('href', '/invoices?show=unpaid');
+    expect(screen.getByRole('link', { name: 'See overdue (1)' })).toHaveAttribute('href', '/invoices?show=overdue');
   });
 });
