@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -40,8 +41,13 @@ export function ExpensesPage() {
           <div className="mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.28em] text-muted">
             <span className="h-px w-10 bg-ink" /> Finance · Gaborone
           </div>
-          <h1 className="font-display text-4xl text-ink sm:text-5xl">Expenses</h1>
-          <p className="mt-2 text-sm text-muted">Repair costs to approve and reconcile against the bank.</p>
+          <h1 className="font-display text-4xl text-ink sm:text-5xl">Repair costs</h1>
+          <p className="mt-2 max-w-2xl text-sm text-muted">
+            What contractors charged for repairs. These arrive by themselves from Units → Repairs, to approve and then match to the bank.
+            {hasPerm('opex.read') && (
+              <> Rent, power and other bills go under <Link to="/operating-expenses" className="text-forest underline underline-offset-2">Operating costs</Link>.</>
+            )}
+          </p>
         </div>
         {expenses && expenses.length > 0 && (
           <div className="text-right">
@@ -73,7 +79,7 @@ export function ExpensesPage() {
         </div>
       ) : isError ? (
         <EmptyState
-          title="Couldn’t load expenses"
+          title="Couldn’t load repair costs"
           description="The server didn’t respond. Try again."
           action={
             <Button variant="outline" onClick={() => refetch()}>

@@ -67,6 +67,8 @@ export const InvoiceListQuerySchema = z.object({
   overdue: queryBool.optional(),
   /** (Re-test 2026-10-04) Open and NOT yet overdue — money still coming in on time. */
   incoming: queryBool.optional(),
+  /** Oldest issued first, for chasing debts; the default stays newest first. */
+  oldest_first: queryBool.optional(),
   /** Invoice number, guest or bill-to name, unit code or name. */
   search: z.string().trim().min(1).max(100).optional(),
   /** Issue-date range, inclusive, Africa/Gaborone days. */
@@ -88,6 +90,7 @@ export interface InvoiceFilters {
   outstanding?: boolean;
   overdue?: boolean;
   incoming?: boolean;
+  oldest_first?: boolean;
   search?: string;
   from?: string;
   to?: string;

@@ -11,6 +11,8 @@ export interface InvoiceListParams {
   overdue?: boolean;
   /** Open and not yet overdue. */
   incoming?: boolean;
+  /** Oldest issued first — for chasing debts. Default is newest first. */
+  oldest_first?: boolean;
   /** Invoice number, guest / bill-to name or unit. */
   search?: string;
   /** Issue-date range, YYYY-MM-DD, inclusive. */

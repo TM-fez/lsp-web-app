@@ -1,4 +1,5 @@
 import { act, render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useAuthStore } from '@/store/auth';
 
@@ -49,7 +50,7 @@ describe('InvoicesPage — refund dialog', () => {
 
   // (R10 #2) Empty, not prefilled with everything — the limit is said, and shown as a hint.
   it('starts empty, saying what is still refundable (total − already refunded)', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     expect(amountBox().value).toBe('');
     expect(amountBox().placeholder).toBe('up to 500.00');
@@ -61,7 +62,7 @@ describe('InvoicesPage — refund dialog', () => {
   // (R10 #1) The server asks before a refund that would make a live stay free; the dialog
   // shows the question and sends the same refund again, answered, only on "Yes".
   it('asks the server’s "makes the stay free" question and resends with the answer', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     fireEvent.change(reasonBox(), { target: { value: 'guest asked' } });
     fireEvent.change(amountBox(), { target: { value: '500.00' } });
@@ -80,7 +81,7 @@ describe('InvoicesPage — refund dialog', () => {
   });
 
   it('refuses a decimal comma — "10,5" is not P105 — and disables the button', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     fireEvent.change(reasonBox(), { target: { value: 'goodwill' } });
     fireEvent.change(amountBox(), { target: { value: '10,5' } });
@@ -91,7 +92,7 @@ describe('InvoicesPage — refund dialog', () => {
   });
 
   it('refuses thousands separators', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     fireEvent.change(reasonBox(), { target: { value: 'x' } });
     fireEvent.change(amountBox(), { target: { value: '1,250' } });
@@ -100,7 +101,7 @@ describe('InvoicesPage — refund dialog', () => {
   });
 
   it('refuses more than is still refundable (not the invoice total) — by one thebe', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     fireEvent.change(reasonBox(), { target: { value: 'x' } });
     fireEvent.change(amountBox(), { target: { value: '500.01' } });
@@ -111,7 +112,7 @@ describe('InvoicesPage — refund dialog', () => {
   });
 
   it('sends the amount in thebe with an Idempotency-Key', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     fireEvent.change(reasonBox(), { target: { value: '  guest left early ' } });
     fireEvent.change(amountBox(), { target: { value: '10.5' } });
@@ -122,7 +123,7 @@ describe('InvoicesPage — refund dialog', () => {
   });
 
   it('keeps the same key for every submit within one open, and mints a new one on the next open', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     fireEvent.change(reasonBox(), { target: { value: 'x' } });
     fireEvent.change(amountBox(), { target: { value: '10' } });
@@ -145,7 +146,7 @@ describe('InvoicesPage — refund dialog', () => {
   });
 
   it('is disabled while the request is in flight, and a click then sends nothing', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     fireEvent.change(reasonBox(), { target: { value: 'x' } });
     fireEvent.change(amountBox(), { target: { value: '10' } });
@@ -160,7 +161,7 @@ describe('InvoicesPage — refund dialog', () => {
   // (R5 retest) Two clicks in the same tick used to both go out (one refund thanks to the
   // key, but "Refund recorded" twice). Only the first is sent now.
   it('sends one request for a double click, before the pending state has rendered', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     openDialog();
     fireEvent.change(reasonBox(), { target: { value: 'x' } });
     fireEvent.change(amountBox(), { target: { value: '10' } });

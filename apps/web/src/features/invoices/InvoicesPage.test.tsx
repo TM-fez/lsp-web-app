@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useAuthStore } from '@/store/auth';
 
@@ -52,7 +53,7 @@ describe('InvoicesPage', () => {
   });
 
   it('lists invoices with settle and refund actions', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Invoices' })).toBeInTheDocument();
     expect(screen.getByText('INV-DEMO-00001')).toBeInTheDocument();
     expect(screen.getByText('Mark paid')).toBeInTheDocument();   // ISSUED → settle
@@ -62,7 +63,7 @@ describe('InvoicesPage', () => {
   // The list used to show an invoice number and an amount and nothing else, so you
   // could see that something was unpaid but never who had not paid it.
   it('shows who the invoice is for and which stay it covers', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     expect(screen.getByText('Acme Accounts')).toBeInTheDocument();
     expect(screen.getByText('for Neo Kgosi')).toBeInTheDocument();  // billed elsewhere
     expect(screen.getByText('G4')).toBeInTheDocument();
@@ -71,7 +72,7 @@ describe('InvoicesPage', () => {
   // An invoice raised straight off a quote has no guest to resolve — it must render
   // as a dash rather than blowing up or showing "null".
   it('falls back to a dash when an invoice has no stay behind it', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   });
 
@@ -79,19 +80,40 @@ describe('InvoicesPage', () => {
 
   // "Unpaid" used to filter on the single status ISSUED, which hid every part-paid balance.
   it('asks the server for open receivables on the Unpaid tab, not for one status', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Unpaid' }));
     expect(lastParams()).toMatchObject({ outstanding: true, status: undefined });
   });
 
+  // The Overview's buttons land here; its own copy of this list was oldest first, so this one is too.
+  it('opens on the filter named in the address, oldest first, and says how long each has waited', () => {
+    vi.useFakeTimers({ now: new Date('2026-06-11T08:00:00Z'), toFake: ['Date'] });
+    try {
+      render(<MemoryRouter initialEntries={['/invoices?show=unpaid']}><InvoicesPage /></MemoryRouter>);
+      expect(lastParams()).toMatchObject({ outstanding: true, oldest_first: true });
+      expect(screen.getAllByText('10 days ago')).toHaveLength(1); // the unpaid one, not the paid one
+      expect(screen.getByText('3 days late')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'All' }));
+      expect(lastParams().outstanding).toBeUndefined();
+      expect(lastParams().oldest_first).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a filter name it does not know', () => {
+    render(<MemoryRouter initialEntries={['/invoices?show=nonsense']}><InvoicesPage /></MemoryRouter>);
+    expect(lastParams()).toMatchObject({ outstanding: undefined, status: undefined });
+  });
+
   it('asks for overdue invoices on the Overdue tab', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Overdue' }));
     expect(lastParams()).toMatchObject({ overdue: true });
   });
 
   it('sends the search text and date range to the server', async () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'Neo' } });
     fireEvent.change(screen.getByLabelText('Issued from'), { target: { value: '2026-06-01' } });
     fireEvent.change(screen.getByLabelText('to'), { target: { value: '2026-06-30' } });
@@ -99,7 +121,7 @@ describe('InvoicesPage', () => {
   });
 
   it('does not send a backwards date range, and says why', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText('Issued from'), { target: { value: '2026-07-01' } });
     fireEvent.change(screen.getByLabelText('to'), { target: { value: '2026-06-01' } });
     expect(screen.getByRole('alert')).toHaveTextContent(/start date is after the end date/i);
@@ -108,7 +130,7 @@ describe('InvoicesPage', () => {
   });
 
   it('shows what is owed in the view, flags overdue invoices and their due date', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     expect(screen.getByText(/Unpaid in this view/)).toBeInTheDocument();
     expect(screen.getAllByText('OVERDUE').length).toBe(1);
     expect(screen.getAllByText('08 Jun 2026').length).toBeGreaterThan(0);

@@ -151,6 +151,43 @@ describe('the menu', () => {
   });
 });
 
+describe('the Money tabs', () => {
+  const open = (role: string, path: string) => {
+    signIn(role);
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<DeskShell />}>
+            <Route path="*" element={<p>the page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+  };
+
+  it('marks the group and the screen inside it', () => {
+    open('accounts', '/operating-expenses');
+    const tabs = within(screen.getByRole('navigation', { name: 'Money' }));
+    expect(tabs.getAllByRole('link').map((a) => a.textContent)).toEqual(['Owed', 'Payments & cash', 'Costs', 'Payroll', 'Reports']);
+    expect(tabs.getByRole('link', { name: 'Costs' })).toHaveAttribute('aria-current', 'true');
+    const inside = within(screen.getByRole('navigation', { name: 'Money: Costs' }));
+    expect(inside.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/expenses', '/operating-expenses']);
+    expect(inside.getByRole('link', { name: 'Operating costs' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('sends a group to the first screen the person can open — operations has Cash, not Payments', () => {
+    open('operations', '/expenses');
+    expect(screen.getByRole('link', { name: 'Payments & cash' })).toHaveAttribute('href', '/cash');
+    expect(screen.queryByRole('navigation', { name: 'Money: Costs' })).not.toBeInTheDocument(); // one screen, no second row
+  });
+
+  it('gives a cleaner their cash with no tabs at all', () => {
+    open('housekeeping', '/cash');
+    expect(screen.getByText('the page')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Money' })).not.toBeInTheDocument();
+  });
+});
+
 describe.each(ROLES)('role %s', (role) => {
   const perms = ROLE_PERMISSIONS[role]!;
 

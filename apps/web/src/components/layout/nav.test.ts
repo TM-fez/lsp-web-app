@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PLACES, homePathFor, permForPath, placesFor, titleForPath, whereIs } from './nav';
+import { PLACES, groupsOf, homePathFor, permForPath, placesFor, titleForPath, whereIs } from './nav';
 import { ROLE_PERMISSIONS } from '@/test/rolePermissions';
 
 const as = (role: string) => (perm: string) => ROLE_PERMISSIONS[role]!.includes(perm);
@@ -19,12 +19,43 @@ describe('the six places', () => {
 
   it('shows only the tabs a role can open — reception sees Invoices, never Payroll', () => {
     const money = placesFor(as('reception')).find((p) => p.id === 'money')!;
-    expect(money.tabs.map((t) => t.to)).toEqual(['/finance', '/invoices', '/payments', '/cash', '/overrides']);
+    expect(money.tabs.map((t) => t.to)).toEqual(['/finance', '/invoices', '/overrides', '/payments', '/cash']);
   });
 
   it('never lists the same screen twice', () => {
     const all = PLACES.flatMap((p) => p.tabs.map((t) => t.to));
     expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+// (2026-12-28) Eleven Money tabs became five. Grouping is only how they are drawn: which screens a
+// role can open is still decided screen by screen.
+describe('the Money tabs', () => {
+  const money = (role: string) =>
+    groupsOf(placesFor(as(role)).find((p) => p.id === 'money')?.tabs ?? []).map((g) => [g.label, ...g.screens.map((s) => s.to)]);
+
+  it('draws five tabs holding all eleven screens for an admin', () => {
+    expect(money('admin')).toEqual([
+      ['Owed', '/finance', '/invoices', '/overrides'],
+      ['Payments & cash', '/payments', '/cash'],
+      ['Costs', '/expenses', '/operating-expenses'],
+      ['Payroll', '/payroll'],
+      ['Reports', '/reports', '/owners', '/operations'],
+    ]);
+    expect(money('accounts')).toEqual(money('admin'));
+  });
+
+  it('shows each other role only what it could already open', () => {
+    expect(money('reception')).toEqual([['Owed', '/finance', '/invoices', '/overrides'], ['Payments & cash', '/payments', '/cash']]);
+    expect(money('operations')).toEqual([['Payments & cash', '/cash'], ['Costs', '/expenses'], ['Reports', '/reports', '/owners', '/operations']]);
+    expect(money('housekeeping')).toEqual([['Payments & cash', '/cash']]);
+    expect(money('maintenance')).toEqual([]);
+    expect(money('contractor')).toEqual([]);
+  });
+
+  it('leaves the places without groups as they were — one tab per screen', () => {
+    const units = PLACES.find((p) => p.id === 'units')!;
+    expect(groupsOf(units.tabs).map((g) => g.label)).toEqual(units.tabs.map((t) => t.label));
   });
 });
 
