@@ -6,11 +6,11 @@ const as = (role: string) => (perm: string) => ROLE_PERMISSIONS[role]!.includes(
 const perms = (...p: string[]) => (perm: string) => p.includes(perm);
 const ids = (role: string) => placesFor(as(role)).map((p) => p.id);
 
-describe('the six places', () => {
+describe('the places in the menu', () => {
   it('gives each role only the places it can use', () => {
-    expect(ids('admin')).toEqual(['today', 'bookings', 'units', 'guests', 'money', 'settings']);
-    expect(ids('reception')).toEqual(['today', 'bookings', 'units', 'guests', 'money', 'settings']);
-    expect(ids('accounts')).toEqual(['bookings', 'units', 'guests', 'money', 'settings']);
+    expect(ids('admin')).toEqual(['today', 'bookings', 'calendar', 'units', 'guests', 'money', 'settings']);
+    expect(ids('reception')).toEqual(['today', 'bookings', 'calendar', 'units', 'guests', 'money', 'settings']);
+    expect(ids('accounts')).toEqual(['bookings', 'calendar', 'units', 'guests', 'money', 'settings']);
     // (091) Money for a cleaner is one tab: the cash they are holding.
     expect(ids('housekeeping')).toEqual(['today', 'units', 'money']);
     expect(ids('maintenance')).toEqual(['units']);

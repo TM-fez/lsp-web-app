@@ -14,8 +14,8 @@ import { placesFor, titleForPath, whereIs, type Place } from '@/components/layou
 import { DeskPanelsProvider } from './DeskPanels';
 
 /**
- * The one frame around every signed-in screen: up to six places along the top (along the bottom
- * on a phone, where a thumb reaches them), and the current place's tabs under them. It replaced
+ * The one frame around every signed-in screen: up to seven places along the top (along the bottom
+ * on a phone or upright tablet, where a thumb reaches them), and the current place's tabs under them. It replaced
  * the sidebar and its Operations / Finance / Admin switch — staff had to know which of three
  * menus held a screen before they could look for it.
  */
@@ -52,7 +52,7 @@ export function DeskShell() {
           <Link to="/" className="flex shrink-0 items-center" title="Home">
             <LifestyleMark className="h-7 w-7" />
           </Link>
-          <nav aria-label="Main" className="ml-2 hidden items-center gap-1 md:flex">
+          <nav aria-label="Main" className="ml-2 hidden items-center gap-1 lg:flex">
             {places.map((p) => (
               <PlaceLink key={p.id} place={p} active={p.id === here?.place.id} />
             ))}
@@ -97,7 +97,7 @@ export function DeskShell() {
           </nav>
         )}
 
-        <main className="min-h-0 flex-1 overflow-auto px-4 py-5 pb-24 md:px-8 md:py-7 md:pb-7">
+        <main className="min-h-0 flex-1 overflow-auto px-4 py-5 pb-24 md:px-8 md:py-7 md:pb-24 lg:pb-7">
           <div className="mx-auto max-w-[84rem]">
             <RouteGuard>
               <Outlet />
@@ -105,7 +105,7 @@ export function DeskShell() {
           </div>
         </main>
 
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper md:hidden">
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper lg:hidden">
           {places.map((p) => {
             const Icon = p.icon;
             const active = p.id === here?.place.id;
@@ -115,7 +115,7 @@ export function DeskShell() {
                 to={p.tabs[0]!.to}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px]',
+                  'flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[10px] sm:text-[11px]',
                   active ? 'text-forest' : 'text-muted',
                 )}
               >
@@ -146,11 +146,11 @@ function PlaceLink({ place, active }: { place: Place; active: boolean }) {
       to={place.tabs[0]!.to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm lg:px-3',
+        'inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm xl:px-3',
         active ? 'bg-ink text-cream' : 'text-char hover:bg-cream-2',
       )}
     >
-      <Icon className="hidden h-4 w-4 lg:block" />
+      <Icon className="hidden h-4 w-4 xl:block" />
       {place.label}
     </Link>
   );

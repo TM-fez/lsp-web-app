@@ -1,4 +1,4 @@
-import { BedDouble, CalendarDays, Settings, Sun, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { BedDouble, CalendarDays, ClipboardList, Settings, Sun, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 /** One screen inside a place. Its URL is unchanged from the old menu, so bookmarks still work. */
 export interface PlaceTab {
@@ -9,16 +9,18 @@ export interface PlaceTab {
 }
 
 export interface Place {
-  id: 'today' | 'bookings' | 'units' | 'guests' | 'money' | 'settings';
+  id: 'today' | 'bookings' | 'calendar' | 'units' | 'guests' | 'money' | 'settings';
   label: string;
   icon: LucideIcon;
   tabs: PlaceTab[];
 }
 
 /**
- * (Review 2026-12) The whole menu: six places instead of twenty-four items in three workspaces.
+ * (Review 2026-12) The whole menu: seven places instead of twenty-four items in three workspaces.
  * Owner decision: fewer screens to choose between, nothing removed. Everything about a unit —
  * cleaning, repairs, its details — is a tab of Units; everything about money is a tab of Money.
+ * The calendar began as a tab of Bookings; the owner couldn’t find it there and asked for it back
+ * in the top menu (2026-12-28).
  * Someone only sees the places, and the tabs, their role can open.
  */
 export const PLACES: Place[] = [
@@ -26,12 +28,17 @@ export const PLACES: Place[] = [
   {
     id: 'bookings',
     label: 'Bookings',
-    icon: CalendarDays,
+    icon: ClipboardList,
     tabs: [
       { to: '/bookings', label: 'List', perm: 'reservations.read' },
-      { to: '/calendar', label: 'Calendar', perm: 'reservations.read' },
       { to: '/leads', label: 'Leads', perm: 'crm.leads.read' },
     ],
+  },
+  {
+    id: 'calendar',
+    label: 'Calendar',
+    icon: CalendarDays,
+    tabs: [{ to: '/calendar', label: 'Calendar', perm: 'reservations.read' }],
   },
   {
     id: 'units',
