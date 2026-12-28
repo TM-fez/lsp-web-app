@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ReservationsService } from './reservations.service.js';
-import { ReservationStatusEnum, ReservationSourceEnum, SetDiscountSchema, CalendarQuerySchema, MovePreviewQuerySchema, FreeUnitsQuerySchema } from './reservations.types.js';
+import { ReservationStatusEnum, ReservationSourceEnum, StayStageEnum, SetDiscountSchema, CalendarQuerySchema, MovePreviewQuerySchema, FreeUnitsQuerySchema } from './reservations.types.js';
 import type { CreateReservationDTO, UpdateReservationDTO, ClaimOtaBookingDTO, MarkPaidDTO, ConfirmReservationDTO } from './reservations.types.js';
 import { AppError } from '../../core/errors/AppError.js';
 import { parsePageQuery } from '../../core/http/pagination.js';
@@ -35,6 +35,7 @@ export class ReservationsController {
       const status = statusRaw ? ReservationStatusEnum.parse(statusRaw) : undefined;
       const sourceRaw = req.query.source;
       const source = sourceRaw ? ReservationSourceEnum.parse(sourceRaw) : undefined;
+      const stage = req.query.stage ? StayStageEnum.parse(req.query.stage) : undefined;
       const room_id = req.query.room_id as string | undefined;
       const contact_id = req.query.contact_id as string | undefined;
       // Property scope is server-enforced: always the validated active property,
@@ -42,7 +43,7 @@ export class ReservationsController {
       const property_id = req.activePropertyId;
 
       const result = await this.service.getReservations(
-        { search, status, source, room_id, contact_id, property_id },
+        { search, status, stage, source, room_id, contact_id, property_id },
         { page, limit }
       );
       res.json(result);

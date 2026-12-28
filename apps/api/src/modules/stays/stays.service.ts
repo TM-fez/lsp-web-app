@@ -429,8 +429,7 @@ export class StaysService {
   // ── the rules, once each ───────────────────────────────────────────────────────────────
 
   /**
-   * May this booking be answered along with others? Only a finished stay still waiting for its
-   * answer. Anything where money needs a person's eye is left for its own button: a paid guest
+   * May this booking be answered along with others? Only one still waiting for its answer. Anything where money needs a person's eye is left for its own button: a paid guest
    * "who never came" (is it kept or refunded?), a Booking.com guest (often paid there, and
    * Booking.com decides), and a stay with no price (recording it would quietly bill nothing).
    */
@@ -441,7 +440,10 @@ export class StaysService {
     if (booking.status !== 'PENDING' && booking.status !== 'CONFIRMED') return leave('Somebody has already answered this one.');
     const checkIn = day(booking.check_in_date);
     const checkOut = day(booking.check_out_date);
-    if (checkOut > todayInPropertyTZ()) return leave('This stay isn’t over yet.');
+    // Someone who missed their arrival may yet turn up — "never came" is the person's call, as on
+    // the booking's own button — but nobody can have finished a stay that is still running.
+    if (answer === 'STAYED' && checkOut > todayInPropertyTZ()) return leave('This stay isn’t over yet.');
+    if (answer === 'NO_SHOW' && checkIn >= todayInPropertyTZ()) return leave('This guest isn’t due until today or later.');
 
     const folio = await service.getFolio(id, propertyId);
     if (answer === 'NO_SHOW') {

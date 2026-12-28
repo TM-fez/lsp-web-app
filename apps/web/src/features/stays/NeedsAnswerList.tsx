@@ -30,8 +30,9 @@ interface Props {
  * stay nobody recorded, a guest past their leaving day. Each answer opens the booking on that one
  * question; only an unpaid no-show is ever closed for them, and the line says when.
  *
- * (Group answers) Stays that are over can be ticked and answered together. Only those: a guest who
- * may still arrive, or is still in the unit, has a different question and keeps their own buttons.
+ * (Group answers) Several can be ticked and answered together — never a guest still in the unit, who
+ * has to be checked out on their own. "Tick all" takes only stays that are over: it must not sweep in
+ * someone who may still arrive.
  */
 export function NeedsAnswerList({ rows, ticked, onTick, onAskTogether }: Props) {
   const hasPerm = useAuthStore((s) => s.hasPerm);
@@ -41,14 +42,14 @@ export function NeedsAnswerList({ rows, ticked, onTick, onAskTogether }: Props) 
   const [showAll, setShowAll] = useState(false);
 
   const old = rows.filter((r) => r.question === 'PAST_STAY');
-  const canTick = canAnswer && old.length > 1;
+  const tickable = rows.filter((r) => r.question !== 'STILL_IN');
+  const canTick = canAnswer && tickable.length > 1;
   // Read off the live list: one that somebody else has just answered is no longer ticked.
-  const picked = old.filter((r) => ticked.includes(r.id));
-  const most = Math.min(old.length, MAX_ANSWERS);
+  const picked = tickable.filter((r) => ticked.includes(r.id));
   const full = picked.length >= MAX_ANSWERS;
 
   function tickAll() {
-    if (picked.length >= most) return onTick([]);
+    if (picked.length > 0) return onTick([]);
     onTick(old.slice(0, MAX_ANSWERS).map((r) => r.id));
     // Nothing is ticked out of sight.
     setShowAll(true);
@@ -60,10 +61,12 @@ export function NeedsAnswerList({ rows, ticked, onTick, onAskTogether }: Props) 
       {canTick && (
         <div className="sticky -top-5 z-10 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-cream px-1 py-2 md:-top-7">
           <label className="flex cursor-pointer items-center gap-3 text-sm text-char">
-            <input type="checkbox" className="h-5 w-5 accent-forest" checked={picked.length >= most} onChange={tickAll} />
+            <input type="checkbox" className="h-5 w-5 accent-forest" checked={picked.length > 0} disabled={picked.length === 0 && old.length === 0} onChange={tickAll} />
             {picked.length > 0
               ? `${picked.length} ticked`
-              : old.length > MAX_ANSWERS
+              : old.length === 0
+                ? 'Tick the ones with the same answer'
+                : old.length > MAX_ANSWERS
                 ? `Tick the first ${MAX_ANSWERS} stays that are over`
                 : `Tick all ${old.length} stays that are over`}
           </label>
@@ -84,7 +87,7 @@ export function NeedsAnswerList({ rows, ticked, onTick, onAskTogether }: Props) 
           key={r.id}
           booking={r}
           lead={
-            canTick && r.question === 'PAST_STAY' ? (
+            canTick && r.question !== 'STILL_IN' ? (
               <input
                 type="checkbox"
                 className="h-5 w-5 cursor-pointer accent-forest"

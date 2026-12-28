@@ -40,8 +40,13 @@ export function BookingRow({ booking, hideGuest, action, note, lead }: Props) {
       onClick={() => openBooking(booking.id)}
       className="group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-1 py-3 last:border-b-0 hover:bg-cream-2/60"
     >
-      {lead && <div className="flex items-center" onClick={(e) => e.stopPropagation()}>{lead}</div>}
-      <div className="min-w-0 flex-1">
+      {lead && (
+        <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
+          {lead}
+        </div>
+      )}
+      {/* Wide enough for a name: on a phone the badges drop under it instead of squeezing it. */}
+      <div className="min-w-44 flex-1">
         {!hideGuest && (
           <button
             type="button"

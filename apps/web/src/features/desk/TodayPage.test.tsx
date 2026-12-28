@@ -186,15 +186,17 @@ describe('Desk · Today', () => {
     expect(screen.queryByText('part paid')).not.toBeInTheDocument();
   });
 
-  it('offers tick boxes only on stays that are over, and only when there are several', () => {
-    asked = [question({ id: 'a' }), question({ id: 'b', question: 'MISSED_ARRIVAL' })];
+  it('offers tick boxes when there are several, never for a guest still in, and “tick all” takes only finished stays', async () => {
+    asked = [question({ id: 'a' }), question({ id: 'b', question: 'STILL_IN' })];
     const { unmount } = renderToday();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     unmount();
-    asked = [question({ id: 'a' }), question({ id: 'b' }), question({ id: 'c', question: 'MISSED_ARRIVAL' })];
+    asked = [question({ id: 'a' }), question({ id: 'b' }), question({ id: 'c', question: 'MISSED_ARRIVAL' }), question({ id: 'd', question: 'STILL_IN' })];
     renderToday();
-    expect(screen.getAllByRole('checkbox', { name: /^Tick Neo/ })).toHaveLength(2);
+    expect(screen.getAllByRole('checkbox', { name: /^Tick Neo/ })).toHaveLength(3);
     expect(screen.queryByRole('button', { name: 'They all stayed' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Tick all 2/ }));
+    expect(screen.getByText('2 ticked')).toBeInTheDocument();
   });
 
   it('hides the tick boxes from someone who may not answer', () => {

@@ -3,6 +3,7 @@ import { releaseReservationHolds } from '../holds/holds.release.js';
 import { Kysely, Transaction, sql } from 'kysely';
 import type { Database, ReservationRow, NewReservation, UpdateReservation } from '../../db/types.js';
 import { AppError } from '../../core/errors/AppError.js';
+import { todayInPropertyTZ } from '../../core/time.js';
 import { describeThebe, REFUND_LOWERED_REASON } from '../../core/money/folio.js';
 import type { ReservationPricing, NotPriceable } from './reservations.pricing.js';
 import { paidToDate, lockReservation, TERMINAL_RESERVATION_STATUSES } from '../../core/money/folio.js';
@@ -307,6 +308,16 @@ export class ReservationsRepository {
     if (filters.status) {
       query = query.where('reservations.status', '=', filters.status);
       countQuery = countQuery.where('reservations.status', '=', filters.status);
+    }
+
+    if (filters.stage) {
+      const past = sql<boolean>`(reservations.status = 'CHECKED_OUT' OR (reservations.status IN ('PENDING', 'CONFIRMED')
+        AND reservations.check_out_date <= ${todayInPropertyTZ()}::date))`;
+      const wanted = filters.stage === 'past' ? past : sql<boolean>`NOT ${past}`;
+      query = query.where(wanted);
+      countQuery = countQuery.where(wanted);
+      // Past stays read as a history: whoever left last is on top, however long ago they booked.
+      if (filters.stage === 'past') query = query.orderBy('reservations.check_out_date', 'desc');
     }
 
     if (filters.source) {
