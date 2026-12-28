@@ -74,7 +74,7 @@ export const router = createBrowserRouter([
           // meant to be pinned on a housekeeping tablet.
           { path: '/housekeeping/board', element: <RouteGuard><HousekeepingBoardPage /></RouteGuard> },
           {
-            // The one frame: six places and their tabs (nav.ts). Its RouteGuard covers every page.
+            // The one frame: the places and their tabs (nav.ts). Its RouteGuard covers every page.
             element: <DeskShell />,
             children: [
               { path: '/', element: <HomeRoute /> },

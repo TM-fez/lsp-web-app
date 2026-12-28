@@ -11,6 +11,9 @@ Work from the top down.
    - **They stayed** — they came and left, but nobody recorded it. Check the days, then confirm.
    - **Never came** — frees the nights.
    - **Staying longer** or **Check out** — for a guest past their leaving day.
+   - **Several old ones at once?** Tick them (or **Tick all**), then press **They all stayed** or
+     **None of them came**. The app shows what it will do before you say yes. Bookings that need a
+     closer look stay on the list, for example a guest who paid but never came.
 2. **Leaving** — check guests out.
 3. **Arriving** — check guests in.
 
@@ -18,6 +21,7 @@ Work from the top down.
 nobody came **and** nothing was paid. Everything else waits for you. It never checks a guest out by itself.
 
 **Pressed the wrong thing?** Open the booking and press **Undo**. You have 7 days; after that, ask a manager.
+Answered several at once? Press **Undo all** before you close the box, or undo them one by one from each booking.
 
 ## Reception
 
@@ -27,6 +31,7 @@ nobody came **and** nothing was paid. Everything else waits for you. It never ch
 | Take money | Open the booking → **Take payment**. The guest is emailed a receipt if we have their address |
 | Add laundry, damage, late check-out | Open the booking → **Add an extra** |
 | Record a guest who already came and went | **Bookings** → **Record a past stay** |
+| See everyone who has stayed | **Bookings** → **Past stays**. Bookings move there by themselves on the leaving day |
 | Give a discount (only before it’s confirmed) | Open the booking → **Price details**. Small ones count straight away if the owner has set a limit; bigger ones wait for a manager |
 
 ## Cleaners

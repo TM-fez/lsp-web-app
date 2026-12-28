@@ -24,13 +24,19 @@ vi.mock('./hooks', () => ({
 }));
 
 let asked: NeedsAnswerRow[] = [];
+let preview: GroupAnswerRow[] = [];
+const answerMany = vi.fn();
+const undoMany = vi.fn();
 let cash: { in_hand: Array<{ user_id: string; amount: number }> } = { in_hand: [] };
 vi.mock('@/features/stays/hooks', () => ({
   useNeedsAnswer: () => ({ data: asked, isLoading: false, isError: false, refetch: vi.fn() }),
+  useAnswerPreview: () => ({ data: preview, isError: false, refetch: vi.fn() }),
+  useAnswerMany: () => ({ mutateAsync: answerMany, isPending: false }),
+  useUndoMany: () => ({ mutateAsync: undoMany, isPending: false }),
 }));
 vi.mock('@/features/cash/hooks', () => ({ useCashBoard: () => ({ data: cash }) }));
 
-import type { NeedsAnswerRow } from '@/lib/api/stays';
+import type { GroupAnswerRow, NeedsAnswerRow } from '@/lib/api/stays';
 import { TodayPage } from './TodayPage';
 
 const TODAY = '2026-12-02';
@@ -141,7 +147,7 @@ describe('Desk · Today', () => {
   const question = (over: Partial<NeedsAnswerRow>): NeedsAnswerRow => ({
     id: 'q1', contact_id: 'c1', guest_name: 'Neo Kgosi', room_id: 'rm1', room_code: 'B2', room_name: 'B Block 2',
     check_in_date: '2026-11-28', check_out_date: '2026-11-30', status: 'CONFIRMED', source: 'DIRECT', occupancy_id: null,
-    question: 'PAST_STAY', days_late: 4, paid_amount: 0, closes_on: null, ...over,
+    question: 'PAST_STAY', days_late: 4, paid_amount: 0, folio_total_amount: 100_000, closes_on: null, ...over,
   });
 
   it('asks about a stay nobody recorded, and each answer opens the booking on that question', async () => {
@@ -171,6 +177,73 @@ describe('Desk · Today', () => {
     expect(screen.getAllByRole('button', { name: 'They stayed' })).toHaveLength(5);
     await userEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
     expect(screen.getAllByRole('button', { name: 'They stayed' })).toHaveLength(7);
+  });
+
+  it('calls a stay paid in full “paid”, not “part paid”', () => {
+    asked = [question({ paid_amount: 100_000 })];
+    renderToday();
+    expect(screen.getByText('paid')).toBeInTheDocument();
+    expect(screen.queryByText('part paid')).not.toBeInTheDocument();
+  });
+
+  it('offers tick boxes when there are several, never for a guest still in, and “tick all” takes only finished stays', async () => {
+    asked = [question({ id: 'a' }), question({ id: 'b', question: 'STILL_IN' })];
+    const { unmount } = renderToday();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    unmount();
+    asked = [question({ id: 'a' }), question({ id: 'b' }), question({ id: 'c', question: 'MISSED_ARRIVAL' }), question({ id: 'd', question: 'STILL_IN' })];
+    renderToday();
+    expect(screen.getAllByRole('checkbox', { name: /^Tick Neo/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'They all stayed' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Tick all 2/ }));
+    expect(screen.getByText('2 ticked')).toBeInTheDocument();
+  });
+
+  it('hides the tick boxes from someone who may not answer', () => {
+    useAuthStore.setState({
+      user: { id: 'u', name: 'X', email: 'x', role: 'x', permissions: ['cockpit.read', 'reservations.read'] } as never,
+    });
+    asked = [question({ id: 'a' }), question({ id: 'b' })];
+    renderToday();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('answers the ticked ones together: shows what is owed and left out first, sends only the rest, and undoes them', async () => {
+    asked = [question({ id: 'a', guest_name: 'Ann' }), question({ id: 'b', guest_name: 'Ben' }), question({ id: 'c', guest_name: 'Cat' })];
+    preview = [
+      { id: 'a', left_out: null, owed_amount: 30_000 },
+      { id: 'b', left_out: null, owed_amount: 0 },
+      { id: 'c', left_out: 'Someone else was in this unit.', owed_amount: 0 },
+    ];
+    answerMany.mockImplementation(async () => {
+      asked = []; // answering the last ones empties the list; the Undo must survive that
+      return preview.slice(0, 2);
+    });
+    undoMany.mockResolvedValue([{ id: 'a', left_out: null, owed_amount: 0 }, { id: 'b', left_out: 'Already used.', owed_amount: 0 }]);
+    renderToday();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Tick all 3/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'They all stayed' }));
+    const box = screen.getByRole('dialog');
+    expect(within(box).getByText('owes BWP 300.00')).toBeInTheDocument();
+    expect(within(box).getByText('Someone else was in this unit.')).toBeInTheDocument();
+    expect(answerMany).not.toHaveBeenCalled();
+    await userEvent.click(within(box).getByRole('button', { name: 'Yes, all 2 stayed' }));
+    expect(answerMany).toHaveBeenCalledWith({ ids: ['a', 'b'], answer: 'STAYED' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo all 2' }));
+    expect(undoMany).toHaveBeenCalledWith(['a', 'b']);
+    expect(await screen.findByText('1 booking put back as before.')).toBeInTheDocument();
+    expect(screen.getByText('Already used.')).toBeInTheDocument();
+  });
+
+  it('changes nothing when the person goes back, and keeps their ticks', async () => {
+    asked = [question({ id: 'a' }), question({ id: 'b' })];
+    preview = asked.map((r) => ({ id: r.id, left_out: null, owed_amount: 0 }));
+    renderToday();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Tick all 2/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'None of them came' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(answerMany).not.toHaveBeenCalled();
+    expect(screen.getByText('2 ticked')).toBeInTheDocument();
   });
 
   it('reminds someone about the cash in their own hand only', () => {

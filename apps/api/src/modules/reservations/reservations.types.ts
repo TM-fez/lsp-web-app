@@ -191,8 +191,16 @@ export interface FolioTotals {
   payment_state: 'UNPAID' | 'PART_PAID' | 'PAID';
 }
 
+/**
+ * (091) Where a stay is by the calendar, whatever anyone recorded: `past` = the guest left, or the
+ * leaving day has come and nobody said whether they did; `current` = everything else. Lists use it
+ * so a finished booking moves to Past stays by itself instead of waiting in Confirmed for ever.
+ */
+export const StayStageEnum = z.enum(['past', 'current']);
+
 export interface ReservationFilters {
   search?: string;
+  stage?: z.infer<typeof StayStageEnum>;
   status?: z.infer<typeof ReservationStatusEnum>;
   source?: z.infer<typeof ReservationSourceEnum>;
   room_id?: string;

@@ -36,6 +36,37 @@ export const RecordStaySchema = z
   .refine(shortEnough, { message: STAY_TOO_LONG_MESSAGE, path: ['check_out_date'] });
 export type RecordStayDTO = z.infer<typeof RecordStaySchema>;
 
+/**
+ * (Group answers) How many old bookings one press may answer. Under the revenue middleware's own
+ * limit of 50 ids a request, so every stay recorded here is on the ledger before the reply.
+ */
+export const MAX_ANSWERS = 40;
+const Ids = z
+  .array(z.string().uuid())
+  .min(1, 'Tick at least one booking.')
+  .max(MAX_ANSWERS, `Answer up to ${MAX_ANSWERS} bookings at a time.`)
+  .transform((ids) => [...new Set(ids)]);
+export const GroupAnswerEnum = z.enum(['STAYED', 'NO_SHOW']);
+export type GroupAnswer = z.infer<typeof GroupAnswerEnum>;
+
+export const AnswerPreviewQuerySchema = z.object({
+  answer: GroupAnswerEnum,
+  ids: z.string().transform((s) => s.split(',')).pipe(Ids),
+});
+export const AnswerManySchema = z
+  .object({ ids: Ids, answer: GroupAnswerEnum, confirm_unpaid: z.boolean().default(false) })
+  .strict();
+export type AnswerManyDTO = z.infer<typeof AnswerManySchema>;
+export const UndoManySchema = z.object({ ids: Ids }).strict();
+
+/** What a group answer would do, or did, to one booking. `left_out` = why it is not touched. */
+export interface GroupAnswerRow {
+  id: string;
+  left_out: string | null;
+  /** Still owed once the stay is recorded, in thebe; 0 for a no-show, which owes nothing. */
+  owed_amount: number;
+}
+
 /** A stay that happened and was never put in the app at all. */
 export const NewPastStaySchema = z
   .object({
@@ -99,6 +130,8 @@ export interface NeedsAnswerRow {
   question: 'MISSED_ARRIVAL' | 'PAST_STAY' | 'STILL_IN';
   days_late: number;
   paid_amount: number;
+  /** The agreed total, so a stay paid in full doesn't read "part paid"; null = none agreed yet. */
+  folio_total_amount: number | null;
   /** The day the night check will mark it a no-show if nobody answers; null = it never will. */
   closes_on: string | null;
 }
