@@ -54,4 +54,12 @@ describe('Bookings', () => {
     await userEvent.selectOptions(screen.getByLabelText('Where the booking came from'), 'WEBSITE');
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'WEBSITE', page: 1 })));
   });
+
+  it('has a Past stays list, and keeps finished bookings out of the live ones', async () => {
+    open('/bookings');
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'PENDING', stage: 'current' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Past stays' }));
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ stage: 'past' }));
+    expect(list.mock.lastCall![0].status).toBeUndefined();
+  });
 });

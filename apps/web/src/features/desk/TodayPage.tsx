@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, CheckCircle2, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { housekeepingTone, taskActionLabel } from '@/features/cockpit/status';
 import { summarize } from '@/features/cockpit/board';
 import type { HousekeepingAction } from '@/lib/api/housekeeping';
 import type { CockpitGuestCard, HousekeepingTaskStatus, Reservation } from '@/types';
-import { NeedsAnswerList } from '@/features/stays/NeedsAnswerList';
+import { NeedsAnswerSection } from '@/features/stays/NeedsAnswerSection';
 import { useNeedsAnswer } from '@/features/stays/hooks';
 import { useCashBoard } from '@/features/cash/hooks';
 import { formatMoney } from '@/lib/utils/money';
@@ -28,9 +28,6 @@ const NEXT_CLEAN_STEP: Record<Exclude<HousekeepingTaskStatus, 'DONE'>, Housekeep
   CLEANING: 'inspect',
   INSPECTED: 'ready',
 };
-
-/** A backlog must not push today's own departures and arrivals off the screen. */
-const ASKED_AT_FIRST = 5;
 
 /** The cockpit's guest card in the shape every Desk booking row takes. */
 function asBooking(c: CockpitGuestCard): Pick<
@@ -69,7 +66,6 @@ export function TodayPage() {
   const { newBooking, openBooking, openUnit } = useDeskPanels();
   const board = useCockpitBoard();
   const website = useLiveBookings({ status: 'PENDING', source: 'WEBSITE' }, hasPerm('reservations.read'));
-  const [showAllAsked, setShowAllAsked] = useState(false);
   const answers = useNeedsAnswer(hasPerm('reservations.read'));
   const cash = useCashBoard(hasPerm('cash.take'));
   const checkIn = useCheckIn();
@@ -145,12 +141,7 @@ export function TodayPage() {
           )}
           {asked.length > 0 && (
             <Section title="Needs an answer" count={asked.length} empty="" hint="Nobody has told the app what happened to these.">
-              <NeedsAnswerList rows={showAllAsked ? asked : asked.slice(0, ASKED_AT_FIRST)} />
-              {asked.length > ASKED_AT_FIRST && (
-                <Button variant="ghost" className="mt-2" onClick={() => setShowAllAsked((v) => !v)}>
-                  {showAllAsked ? 'Show fewer' : `Show all ${asked.length}`}
-                </Button>
-              )}
+              <NeedsAnswerSection rows={asked} />
             </Section>
           )}
 

@@ -15,6 +15,7 @@ import {
   type NewPastStayInput,
   type RecordStayInput,
 } from '@/lib/api/stays';
+import { markReservationNoShow } from '@/lib/api/reservations';
 import { errMessage } from '@/lib/api/errors';
 import { toast } from '@/store/toast';
 
@@ -57,6 +58,34 @@ export function useRecordStay() {
       invalidate();
     },
     onError: (e) => toast.error(errMessage(e)),
+  });
+}
+
+export type BulkAnswer = 'stayed' | 'never';
+
+/**
+ * One answer for many bookings. Each is still its own request, one after the other — same checks,
+ * same bill, same undo as answering it alone — so one that is refused doesn't hold up the rest.
+ */
+export function useAnswerMany() {
+  const invalidate = useInvalidateStays();
+  return useMutation({
+    mutationFn: async ({ answer, bookings }: { answer: BulkAnswer; bookings: { id: string; guest_name: string }[] }) => {
+      const failed: { id: string; guest_name: string; why: string }[] = [];
+      for (const b of bookings) {
+        try {
+          if (answer === 'stayed') await recordStay(b.id, {});
+          else await markReservationNoShow(b.id);
+        } catch (e) {
+          failed.push({ ...b, why: errMessage(e) });
+        }
+      }
+      return { done: bookings.length - failed.length, failed };
+    },
+    onSuccess: ({ done }) => {
+      if (done) toast.success(`${done} booking${done === 1 ? '' : 's'} answered`);
+    },
+    onSettled: invalidate,
   });
 }
 

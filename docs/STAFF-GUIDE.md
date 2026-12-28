@@ -11,6 +11,7 @@ Work from the top down.
    - **They stayed** — they came and left, but nobody recorded it. Check the days, then confirm.
    - **Never came** — frees the nights.
    - **Staying longer** or **Check out** — for a guest past their leaving day.
+   **Lots of old ones?** Press **Answer several at once**, tick them, then **They all stayed** or **None of them came**.
 2. **Leaving** — check guests out.
 3. **Arriving** — check guests in.
 
@@ -27,6 +28,7 @@ nobody came **and** nothing was paid. Everything else waits for you. It never ch
 | Take money | Open the booking → **Take payment**. The guest is emailed a receipt if we have their address |
 | Add laundry, damage, late check-out | Open the booking → **Add an extra** |
 | Record a guest who already came and went | **Bookings** → **Record a past stay** |
+| See everyone who has stayed | **Bookings** → **Past stays**. Bookings move there by themselves on the leaving day |
 | Give a discount (only before it’s confirmed) | Open the booking → **Price details**. Small ones count straight away if the owner has set a limit; bigger ones wait for a manager |
 
 ## Cleaners

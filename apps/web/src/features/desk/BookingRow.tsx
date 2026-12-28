@@ -18,6 +18,8 @@ interface Props {
   action?: ReactNode;
   /** A short note in terra under the dates — "2 days late", "website booking". */
   note?: string;
+  /** Something in front of the line — a tick box. */
+  lead?: ReactNode;
 }
 
 /**
@@ -25,7 +27,7 @@ interface Props {
  * guest's name opens the guest. Every list the front desk reads is built from this row, so a
  * booking looks and behaves the same whether it was found on Today, in Bookings or on a card.
  */
-export function BookingRow({ booking, hideGuest, action, note }: Props) {
+export function BookingRow({ booking, hideGuest, action, note, lead }: Props) {
   const { openBooking, openGuest } = useDeskPanels();
   const status = stayStatus(booking);
   const money = moneyBadge(booking);
@@ -38,7 +40,13 @@ export function BookingRow({ booking, hideGuest, action, note }: Props) {
       onClick={() => openBooking(booking.id)}
       className="group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-1 py-3 last:border-b-0 hover:bg-cream-2/60"
     >
-      <div className="min-w-0 flex-1">
+      {lead && (
+        <div className="flex self-stretch" onClick={(e) => e.stopPropagation()}>
+          {lead}
+        </div>
+      )}
+      {/* Wide enough for a name: on a phone the badges drop under it instead of squeezing it. */}
+      <div className="min-w-44 flex-1">
         {!hideGuest && (
           <button
             type="button"

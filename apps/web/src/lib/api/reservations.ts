@@ -5,6 +5,8 @@ import type { Paginated, Reservation, ReservationStatus, ReservationSource, Paym
 export interface ReservationListParams {
   search?: string;
   status?: ReservationStatus;
+  /** `past` = left, or the leaving day has come; `current` = the rest. */
+  stage?: 'past' | 'current';
   source?: ReservationSource;
   room_id?: string;
   contact_id?: string;

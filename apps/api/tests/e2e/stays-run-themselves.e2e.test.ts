@@ -124,6 +124,28 @@ describe('a stay nobody recorded', () => {
     expect(await openInvoices(b.id)).toEqual([2 * NIGHT]);
   });
 
+  it('moves to Past stays by itself on its leaving day, answered or not', async () => {
+    const over = await booking(-5, 0);
+    const running = await booking(-1, 2);
+    const staying = await inHouse(-3, -1); // overdue, but still in the unit: not past
+    const none = await booking(-9, -7, { status: 'NO_SHOW' });
+    const ids = async (query: string) => {
+      const res = await call('reception', 'get', `/reservations?limit=100&${query}`);
+      expect(res.status).toBe(200);
+      return (res.body.data as { id: string }[]).map((r) => r.id);
+    };
+    const past = await ids('stage=past');
+    expect(past).toContain(over.id);
+    for (const b of [running, staying, none]) expect(past).not.toContain(b.id);
+    const live = await ids('stage=current&status=CONFIRMED');
+    expect(live).toContain(running.id);
+    expect(live).not.toContain(over.id);
+
+    await call('reception', 'post', `/stays/${over.id}/stayed`, {});
+    expect(await ids('stage=past')).toContain(over.id);
+    expect((await call('reception', 'get', '/reservations?stage=nonsense')).status).toBe(400);
+  });
+
   it('is refused while the stay is still going on', async () => {
     const b = await booking(-1, 2);
     expect((await call('reception', 'post', `/stays/${b.id}/stayed`, {})).status).toBe(400);

@@ -25,7 +25,9 @@ vi.mock('./hooks', () => ({
 
 let asked: NeedsAnswerRow[] = [];
 let cash: { in_hand: Array<{ user_id: string; amount: number }> } = { in_hand: [] };
+const answerMany = vi.fn();
 vi.mock('@/features/stays/hooks', () => ({
+  useAnswerMany: () => ({ mutateAsync: answerMany, isPending: false }),
   useNeedsAnswer: () => ({ data: asked, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/features/cash/hooks', () => ({ useCashBoard: () => ({ data: cash }) }));
@@ -171,6 +173,37 @@ describe('Desk · Today', () => {
     expect(screen.getAllByRole('button', { name: 'They stayed' })).toHaveLength(5);
     await userEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
     expect(screen.getAllByRole('button', { name: 'They stayed' })).toHaveLength(7);
+  });
+
+  it('answers several at once, after saying what it will do — and keeps the refused ones ticked', async () => {
+    asked = [
+      question({ id: 'a', guest_name: 'Ann', paid_amount: 10_000 }),
+      question({ id: 'b', guest_name: 'Ben' }),
+      question({ id: 'c', guest_name: 'Cid', question: 'MISSED_ARRIVAL' }),
+      question({ id: 'd', guest_name: 'Dee', question: 'STILL_IN', status: 'CHECKED_IN', occupancy_id: 'o' }),
+    ];
+    answerMany.mockResolvedValueOnce({ done: 1, failed: [{ id: 'b', guest_name: 'Ben', why: 'Somebody else was in the unit.' }] });
+    renderToday();
+    await userEvent.click(screen.getByRole('button', { name: 'Answer several at once' }));
+    // Someone still in the unit has to be checked out on their own.
+    expect(screen.queryByRole('checkbox', { name: /Dee/ })).not.toBeInTheDocument();
+    // Only the finished ones: "tick all" must never sweep in someone who may still arrive.
+    await userEvent.click(screen.getByRole('button', { name: 'Tick all finished stays (2)' }));
+    expect(screen.getByRole('checkbox', { name: /Cid/ })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Cid/ }));
+    // Cid's stay isn't over, so "they stayed" can't be true of it.
+    expect(screen.getByRole('button', { name: 'They all stayed' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'None of them came' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Ann paid BWP 100.00');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Cid/ }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'They all stayed' }));
+    expect(answerMany).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, they stayed' }));
+    expect(answerMany).toHaveBeenCalledWith({ answer: 'stayed', bookings: [{ id: 'a', guest_name: 'Ann' }, { id: 'b', guest_name: 'Ben' }] });
+    expect(await screen.findByText(/Ben: Somebody else was in the unit/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Ben/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Ann/ })).not.toBeChecked();
   });
 
   it('reminds someone about the cash in their own hand only', () => {
