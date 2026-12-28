@@ -18,9 +18,11 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   room?: Room | null;
   canDelete?: boolean;
+  /** Called after the unit is removed, so a card open behind this one can close too. */
+  onRemoved?: () => void;
 }
 
-export function RoomFormDrawer({ open, onOpenChange, room, canDelete }: Props) {
+export function RoomFormDrawer({ open, onOpenChange, room, canDelete, onRemoved }: Props) {
   const isEdit = !!room;
   const create = useCreateRoom();
   const update = useUpdateRoom();
@@ -101,6 +103,7 @@ export function RoomFormDrawer({ open, onOpenChange, room, canDelete }: Props) {
     try {
       await remove.mutateAsync(room.id);
       onOpenChange(false);
+      onRemoved?.();
     } catch {
       /* toast shown by hook */
     }
@@ -113,7 +116,7 @@ export function RoomFormDrawer({ open, onOpenChange, room, canDelete }: Props) {
           <DialogTitle>{isEdit ? `Edit ${room?.code}` : 'Add a unit'}</DialogTitle>
           <DialogDescription>
             {isEdit
-              ? 'Update unit details. Availability is changed from the unit row, not here.'
+              ? 'Update unit details. Close or reopen it from the unit’s card, not here.'
               : 'Create a unit so it can be priced, booked and cleaned.'}
           </DialogDescription>
         </DialogHeader>

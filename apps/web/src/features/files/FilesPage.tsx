@@ -67,7 +67,7 @@ const LINK_TO: Record<NonNullable<LibraryFile['link_kind']>, { path: string; nou
   invoice: { path: '/invoices', noun: 'Invoice' },
   operating_expense: { path: '/operating-expenses', noun: 'Operating cost' },
   work_order: { path: '/maintenance/all', noun: 'Repair' },
-  room: { path: '/rooms', noun: 'Unit' },
+  room: { path: '/units', noun: 'Unit' },
   user: { path: '/users', noun: 'Staff' },
   contact: { path: '/guests', noun: 'Guest' },
 };

@@ -53,10 +53,10 @@ export const PLACES: Place[] = [
     label: 'Units',
     icon: BedDouble,
     tabs: [
-      { to: '/units', label: 'All units', perm: 'cockpit.read' },
+      // One list for everyone who may see units; guest names and live state come with cockpit.read.
+      { to: '/units', label: 'All units', perm: 'rooms.read' },
       { to: '/housekeeping', label: 'Cleaning', perm: 'housekeeping.read' },
       { to: '/maintenance', label: 'Repairs', perm: 'maintenance.read' },
-      { to: '/rooms', label: 'Unit details', perm: 'rooms.read' },
     ],
   },
   {
@@ -110,12 +110,22 @@ type HasPerm = (perm: string) => boolean;
 const isWork = (t: PlaceTab) => !!t.perm;
 
 /**
+ * Tabs in the order this person works. Someone who can't open Today (maintenance) comes to Units
+ * for the repairs and only looks a unit up now and then, so the unit list goes last for them —
+ * otherwise it would become their first screen after login.
+ */
+function inWorkOrder(tabs: PlaceTab[], hasPerm: HasPerm): PlaceTab[] {
+  if (hasPerm('cockpit.read')) return tabs;
+  return [...tabs.filter((t) => t.to !== '/units'), ...tabs.filter((t) => t.to === '/units')];
+}
+
+/**
  * The places this person can use, each with only the tabs they can open. A place whose only open
  * tab is "My account" is left out: a cleaner reaches their password from the top bar instead of
  * a Settings place with nothing else in it.
  */
 export function placesFor(hasPerm: HasPerm): Place[] {
-  return PLACES.map((p) => ({ ...p, tabs: p.tabs.filter((t) => !t.perm || hasPerm(t.perm)) })).filter((p) =>
+  return PLACES.map((p) => ({ ...p, tabs: inWorkOrder(p.tabs.filter((t) => !t.perm || hasPerm(t.perm)), hasPerm) })).filter((p) =>
     p.tabs.some(isWork),
   );
 }

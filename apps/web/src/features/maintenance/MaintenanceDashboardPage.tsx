@@ -96,17 +96,17 @@ export function MaintenanceDashboardPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-end flex-wrap justify-between gap-4">
         <div>
-          <h1 className="font-display text-4xl text-ink">Maintenance</h1>
+          <h1 className="font-display text-4xl text-ink">Repairs</h1>
           <p className="text-sm text-slate-500">{headline}</p>
         </div>
         <Link to="/maintenance/all" className={buttonVariants({ variant: 'outline' })}>
-          View full board
+          View all repairs
         </Link>
       </div>
 
       {isError ? (
         <EmptyState
-          title="Couldn’t load maintenance"
+          title="Couldn’t load repairs"
           description="The server didn’t respond. Check the API is running and try again."
           action={
             <Button variant="outline" onClick={() => refetch()}>

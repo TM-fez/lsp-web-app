@@ -82,14 +82,14 @@ export function matchesProperty(u: CockpitUnit, propertyId: string | 'ALL'): boo
   return propertyId === 'ALL' || u.property_id === propertyId;
 }
 
-export interface UnitGroup {
+export interface UnitGroup<U extends CockpitUnit = CockpitUnit> {
   label: string;
-  units: CockpitUnit[];
+  units: U[];
 }
 
 /** Group units by building/floor label, "Other" last, units within a group sorted by code. */
-export function groupUnits(units: CockpitUnit[]): UnitGroup[] {
-  const map = new Map<string, CockpitUnit[]>();
+export function groupUnits<U extends CockpitUnit>(units: U[]): UnitGroup<U>[] {
+  const map = new Map<string, U[]>();
   for (const u of units) {
     const label = groupLabel(u);
     const bucket = map.get(label);

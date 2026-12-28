@@ -7,11 +7,13 @@ import type { CockpitBoard } from '@/types';
 
 const BOARD_KEY = ['cockpit-board'] as const;
 
-export function useCockpitBoard() {
+/** `enabled` is for screens that also serve people without `cockpit.read`. */
+export function useCockpitBoard(enabled = true) {
   return useQuery<CockpitBoard>({
     queryKey: BOARD_KEY,
     queryFn: getBoard,
     refetchInterval: 20_000,
+    enabled,
   });
 }
 

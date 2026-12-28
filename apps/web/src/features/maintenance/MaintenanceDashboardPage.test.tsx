@@ -42,7 +42,7 @@ const renderPage = () =>
 describe('MaintenanceDashboardPage', () => {
   it('summarises active work orders and the attention count', () => {
     renderPage();
-    expect(screen.getByRole('heading', { name: 'Maintenance' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Repairs' })).toBeInTheDocument();
     expect(screen.getByText('2 work orders need attention')).toBeInTheDocument();
     // Assert tiles by their unique hint copy ("Open"/"Critical" also appear as row badges).
     expect(screen.getByText('Logged, not started')).toBeInTheDocument();
@@ -60,8 +60,8 @@ describe('MaintenanceDashboardPage', () => {
     expect(screen.queryByText('Repaint wall')).toBeNull(); // completed → excluded
   });
 
-  it('links to the full board', () => {
+  it('links to every repair', () => {
     renderPage();
-    expect(screen.getByRole('link', { name: 'View full board' })).toHaveAttribute('href', '/maintenance/all');
+    expect(screen.getByRole('link', { name: 'View all repairs' })).toHaveAttribute('href', '/maintenance/all');
   });
 });
