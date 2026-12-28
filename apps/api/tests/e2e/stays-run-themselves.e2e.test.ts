@@ -101,7 +101,7 @@ describe('a stay nobody recorded', () => {
     await db.updateTable('rooms').set({ status: 'OCCUPIED', housekeeping_status: 'READY' }).where('id', '=', b.room).execute();
 
     const list = await call('reception', 'get', '/stays/needs-answer');
-    expect(list.body.data.find((r: { id: string }) => r.id === b.id)).toMatchObject({ question: 'PAST_STAY', days_late: 5, paid_amount: 0 });
+    expect(list.body.data.find((r: { id: string }) => r.id === b.id)).toMatchObject({ question: 'PAST_STAY', days_late: 5, paid_amount: 0, folio_total_amount: 3 * NIGHT });
 
     const res = await call('reception', 'post', `/stays/${b.id}/stayed`, {});
     expect(res.status).toBe(200);
@@ -205,6 +205,107 @@ describe('they never came', () => {
     expect((await call('reception', 'post', `/stays/${b.id}/undo`, {})).status).toBe(403);
     expect((await call('operations', 'post', `/stays/${b.id}/undo`, {})).body.status).toBe('CONFIRMED');
     expect(await db.selectFrom('occupancy').select('id').where('reservation_id', '=', b.id).where('deleted_at', 'is', null).execute()).toEqual([]);
+  });
+});
+
+describe('one answer for several old bookings', () => {
+  type Row = { id: string; left_out: string | null; owed_amount: number };
+  const answer = async (ids: string[], what: 'STAYED' | 'NO_SHOW', over: object = {}, role: Role = 'reception') =>
+    (await call(role, 'post', '/stays/answer-many', { ids, answer: what, ...over })).body.data as Row[];
+  const preview = async (ids: string[], what: 'STAYED' | 'NO_SHOW') =>
+    (await call('reception', 'get', `/stays/answer-preview?answer=${what}&ids=${ids.join(',')}`)).body.data as Row[];
+  const pay = (id: string, amount: number) => call('admin', 'post', `/reservations/${id}/mark-paid`, { method: 'EFT', amount });
+
+  it('records every stay that can be, says what is owed first, and leaves the rest alone', async () => {
+    const owing = await booking(-30, -27);
+    const paid = await booking(-30, -28, { status: 'PENDING' });
+    expect((await pay(paid.id, 2 * NIGHT)).status).toBe(200);
+    const clash = await booking(-30, -28);
+    await booking(-29, -27, { room_id: clash.room, status: 'CHECKED_OUT' });
+    const going = await booking(-1, 3);
+    const ids = [owing.id, paid.id, clash.id, going.id];
+
+    const before = await preview(ids, 'STAYED');
+    expect(before.map((r) => r.owed_amount)).toEqual([3 * NIGHT, 0, 0, 0]);
+    expect(before.map((r) => r.left_out)).toEqual([
+      null, null, expect.stringMatching(/already recorded in this unit/), expect.stringMatching(/isn’t over/),
+    ]);
+    expect((await row(owing.id)).status).toBe('CONFIRMED'); // looking changes nothing
+
+    // Owing is a question first, and the server asks it too.
+    expect((await answer([owing.id], 'STAYED'))[0]!.left_out).toMatch(/still owed/);
+    expect((await row(owing.id)).status).toBe('CONFIRMED');
+
+    const done = await answer(ids, 'STAYED', { confirm_unpaid: true });
+    expect(done.map((r) => r.left_out === null)).toEqual([true, true, false, false]);
+    expect(await Promise.all(ids.map(async (id) => (await row(id)).status))).toEqual(['CHECKED_OUT', 'CHECKED_OUT', 'CONFIRMED', 'CONFIRMED']);
+    expect(await openInvoices(owing.id)).toEqual([3 * NIGHT]);
+    expect(await openInvoices(paid.id)).toEqual([]);
+
+    // Pressed twice: nothing more happens.
+    expect((await answer([owing.id], 'STAYED', { confirm_unpaid: true }))[0]!.left_out).toMatch(/already answered/);
+    expect(await db.selectFrom('occupancy').select('id').where('reservation_id', '=', owing.id).execute()).toHaveLength(1);
+  });
+
+  it('never closes a paid or Booking.com booking as “never came” with the others', async () => {
+    const unpaid = await booking(-30, -27);
+    const paid = await booking(-30, -27);
+    await pay(paid.id, 10_000);
+    const ota = await booking(-30, -27, { source: 'BOOKING_COM' });
+    const missed = await booking(-1, 3);
+    const dueToday = await booking(0, 3);
+    const ids = [unpaid.id, paid.id, ota.id, missed.id, dueToday.id];
+    expect((await preview(ids, 'NO_SHOW')).map((r) => r.left_out)).toEqual([
+      null, expect.stringMatching(/100.* was paid/), expect.stringMatching(/Booking\.com/), null, expect.stringMatching(/isn’t due/),
+    ]);
+    await answer(ids, 'NO_SHOW');
+    expect(await Promise.all(ids.map(async (id) => (await row(id)).status))).toEqual(['NO_SHOW', 'CONFIRMED', 'CONFIRMED', 'NO_SHOW', 'CONFIRMED']);
+  });
+
+  it('leaves a stay with no price for a person', async () => {
+    const plans = await db.updateTable('rate_plans').set({ active: false }).where('unit_type', '=', 'CUSTOM').where('active', '=', true).returning('id').execute();
+    const b = await booking(-30, -27, { folio_total_amount: null });
+    try {
+      expect((await answer([b.id], 'STAYED', { confirm_unpaid: true }))[0]!.left_out).toMatch(/no price/);
+      expect((await row(b.id)).status).toBe('CONFIRMED');
+    } finally {
+      await db.updateTable('rate_plans').set({ active: true }).where('id', 'in', plans.map((p) => p.id)).execute();
+    }
+  });
+
+  it('undoes the whole press, each booking back as it was, and can be answered again at once', async () => {
+    const a = await booking(-30, -27);
+    const b = await booking(-30, -27, { status: 'PENDING' });
+    const ids = [a.id, b.id];
+    const statuses = () => Promise.all(ids.map(async (id) => (await row(id)).status));
+    for (const what of ['STAYED', 'NO_SHOW', 'STAYED'] as const) {
+      await answer(ids, what, { confirm_unpaid: true });
+      expect(await statuses()).toEqual(what === 'STAYED' ? ['CHECKED_OUT', 'CHECKED_OUT'] : ['NO_SHOW', 'NO_SHOW']);
+      const undone = await call('reception', 'post', '/stays/undo-many', { ids });
+      expect(undone.body.data.map((r: Row) => r.left_out)).toEqual([null, null]);
+      expect(await statuses()).toEqual(['CONFIRMED', 'PENDING']);
+    }
+    expect(await openInvoices(a.id)).toEqual([3 * NIGHT]);
+  });
+
+  it('two people pressing at once: each booking is answered once', async () => {
+    const all = await Promise.all([booking(-30, -27), booking(-30, -27), booking(-30, -27)]);
+    const ids = all.map((b) => b.id);
+    const [x, y] = await Promise.all([answer(ids, 'STAYED', { confirm_unpaid: true }), answer([...ids].reverse(), 'NO_SHOW', {}, 'operations')]);
+    for (const id of ids) {
+      expect([...x, ...y].filter((r) => r.id === id && r.left_out === null)).toHaveLength(1);
+    }
+  });
+
+  it('is only for this property, for people who may edit bookings, and up to 40 at a time', async () => {
+    const b = await booking(-30, -27);
+    const body = { ids: [b.id], answer: 'NO_SHOW' };
+    expect((await call('admin', 'post', '/stays/answer-many', body, otherProperty)).body.data[0].left_out).toMatch(/could not be found/);
+    expect((await call('housekeeping', 'post', '/stays/answer-many', body)).status).toBe(403);
+    expect((await call('housekeeping', 'post', '/stays/undo-many', { ids: [b.id] })).status).toBe(403);
+    expect((await call('reception', 'post', '/stays/answer-many', { ...body, ids: [] })).status).toBe(400);
+    expect((await call('reception', 'post', '/stays/answer-many', { ...body, ids: Array.from({ length: 41 }, () => crypto.randomUUID()) })).status).toBe(400);
+    expect((await row(b.id)).status).toBe('CONFIRMED');
   });
 });
 

@@ -1043,7 +1043,11 @@ export function BookingDrawer({ open, onOpenChange, reservation, rooms, canUpdat
 
           {section === 'noshow' && showNoShow && (
             <AskFirst
-              question="Record that nobody arrived? The nights are free to sell again. You can undo this for 7 days."
+              question={`Record that nobody arrived? The nights are free to sell again. You can undo this for 7 days.${
+                (folio.data?.paid_amount ?? 0) > 0
+                  ? ` It holds ${formatMoney(folio.data!.paid_amount)} — this doesn’t refund it; that is a separate step.`
+                  : ''
+              }`}
               no="Keep"
               yes="Yes, they never came"
               busy={busy}

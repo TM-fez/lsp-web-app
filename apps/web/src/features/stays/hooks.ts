@@ -1,21 +1,24 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addCharge,
+  answerMany,
   getNeedsAnswer,
   getOverrides,
   getStayBill,
   getStayInUnit,
+  previewAnswers,
   recordPastStay,
   recordStay,
   setStayPrice,
   undoClosed,
+  undoMany,
   waiveCharge,
   writeOff,
   type AddChargeInput,
+  type GroupAnswer,
   type NewPastStayInput,
   type RecordStayInput,
 } from '@/lib/api/stays';
-import { markReservationNoShow } from '@/lib/api/reservations';
 import { errMessage } from '@/lib/api/errors';
 import { toast } from '@/store/toast';
 
@@ -35,6 +38,37 @@ export function useInvalidateStays() {
 
 export function useNeedsAnswer(enabled = true) {
   return useQuery({ queryKey: [...STAYS_KEY, 'needs-answer'], queryFn: getNeedsAnswer, refetchInterval: LIVE_MS, enabled });
+}
+
+/** Always asked afresh: it is what the person is about to agree to. */
+export function useAnswerPreview(ids: string[], answer: GroupAnswer, enabled: boolean) {
+  return useQuery({
+    queryKey: [...STAYS_KEY, 'answer-preview', answer, ids],
+    queryFn: () => previewAnswers(ids, answer),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+// No success toast on these two: the box they are pressed in says what happened, booking by booking.
+export function useAnswerMany() {
+  const invalidate = useInvalidateStays();
+  return useMutation({
+    mutationFn: ({ ids, answer }: { ids: string[]; answer: GroupAnswer }) => answerMany(ids, answer),
+    onError: (e) => toast.error(errMessage(e)),
+    // Settled, not success: a reply lost on the way back may still have answered some of them.
+    onSettled: invalidate,
+  });
+}
+
+export function useUndoMany() {
+  const invalidate = useInvalidateStays();
+  return useMutation({
+    mutationFn: (ids: string[]) => undoMany(ids),
+    onError: (e) => toast.error(errMessage(e)),
+    onSettled: invalidate,
+  });
 }
 
 export function useOverrides(page: number) {
@@ -58,34 +92,6 @@ export function useRecordStay() {
       invalidate();
     },
     onError: (e) => toast.error(errMessage(e)),
-  });
-}
-
-export type BulkAnswer = 'stayed' | 'never';
-
-/**
- * One answer for many bookings. Each is still its own request, one after the other — same checks,
- * same bill, same undo as answering it alone — so one that is refused doesn't hold up the rest.
- */
-export function useAnswerMany() {
-  const invalidate = useInvalidateStays();
-  return useMutation({
-    mutationFn: async ({ answer, bookings }: { answer: BulkAnswer; bookings: { id: string; guest_name: string }[] }) => {
-      const failed: { id: string; guest_name: string; why: string }[] = [];
-      for (const b of bookings) {
-        try {
-          if (answer === 'stayed') await recordStay(b.id, {});
-          else await markReservationNoShow(b.id);
-        } catch (e) {
-          failed.push({ ...b, why: errMessage(e) });
-        }
-      }
-      return { done: bookings.length - failed.length, failed };
-    },
-    onSuccess: ({ done }) => {
-      if (done) toast.success(`${done} booking${done === 1 ? '' : 's'} answered`);
-    },
-    onSettled: invalidate,
   });
 }
 

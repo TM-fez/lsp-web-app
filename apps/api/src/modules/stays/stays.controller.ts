@@ -1,8 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
+import { AppError } from '../../core/errors/AppError.js';
 import { parsePageQuery } from '../../core/http/pagination.js';
 import { propertyScopeForUser } from '../../core/scope/propertyScope.js';
 import type { StaysService } from './stays.service.js';
-import type { StaysRequestMeta } from './stays.types.js';
+import { AnswerPreviewQuerySchema, type StaysRequestMeta } from './stays.types.js';
 
 type Handler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -46,6 +47,32 @@ export class StaysController {
   recordStay: Handler = async (req, res, next) => {
     try {
       res.json(await this.service.recordStay(req.params.id as string, req.body, this.meta(req)));
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  previewAnswers: Handler = async (req, res, next) => {
+    try {
+      const parsed = AnswerPreviewQuerySchema.safeParse(req.query);
+      if (!parsed.success) throw AppError.badRequest(parsed.error.issues[0]?.message ?? 'Tick the bookings again.');
+      res.json({ data: await this.service.previewAnswers(parsed.data.ids, parsed.data.answer, req.activePropertyId!) });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  answerMany: Handler = async (req, res, next) => {
+    try {
+      res.json({ data: await this.service.answerMany(req.body, this.meta(req), req.activePropertyId!) });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  undoMany: Handler = async (req, res, next) => {
+    try {
+      res.json({ data: await this.service.undoMany(req.body.ids, this.meta(req), req.activePropertyId!, this.isManager(req)) });
     } catch (err) {
       next(err);
     }

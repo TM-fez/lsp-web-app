@@ -18,6 +18,7 @@ export interface NeedsAnswerRow {
   question: 'MISSED_ARRIVAL' | 'PAST_STAY' | 'STILL_IN';
   days_late: number;
   paid_amount: number;
+  folio_total_amount: number | null;
   /** When the night check will mark it a no-show by itself; null = it never will. */
   closes_on: string | null;
 }
@@ -96,6 +97,19 @@ export interface AddChargeInput {
   description?: string;
 }
 
+export type GroupAnswer = 'STAYED' | 'NO_SHOW';
+
+/** The most bookings one press may answer — the server's own limit. */
+export const MAX_ANSWERS = 40;
+
+/** What a group answer would do, or did, to one booking. */
+export interface GroupAnswerRow {
+  id: string;
+  /** Why this one is not touched; null = it is (or will be) answered. */
+  left_out: string | null;
+  owed_amount: number;
+}
+
 export async function getNeedsAnswer(): Promise<NeedsAnswerRow[]> {
   const { data } = await api.get<{ data: NeedsAnswerRow[] }>('/stays/needs-answer');
   return data.data;
@@ -119,6 +133,22 @@ export async function getStayBill(id: string): Promise<StayBill> {
 export async function recordStay(id: string, input: RecordStayInput): Promise<Reservation> {
   const { data } = await api.post<Reservation>(`/stays/${id}/stayed`, input);
   return data;
+}
+
+export async function previewAnswers(ids: string[], answer: GroupAnswer): Promise<GroupAnswerRow[]> {
+  const { data } = await api.get<{ data: GroupAnswerRow[] }>('/stays/answer-preview', { params: { answer, ids: ids.join(',') } });
+  return data.data;
+}
+
+export async function answerMany(ids: string[], answer: GroupAnswer): Promise<GroupAnswerRow[]> {
+  // Only ever sent from the box that has just shown what is owed, so the question is answered.
+  const { data } = await api.post<{ data: GroupAnswerRow[] }>('/stays/answer-many', { ids, answer, confirm_unpaid: true });
+  return data.data;
+}
+
+export async function undoMany(ids: string[]): Promise<GroupAnswerRow[]> {
+  const { data } = await api.post<{ data: GroupAnswerRow[] }>('/stays/undo-many', { ids });
+  return data.data;
 }
 
 export async function recordPastStay(input: NewPastStayInput, key?: string): Promise<Reservation> {

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, CheckCircle2, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,8 @@ import { housekeepingTone, taskActionLabel } from '@/features/cockpit/status';
 import { summarize } from '@/features/cockpit/board';
 import type { HousekeepingAction } from '@/lib/api/housekeeping';
 import type { CockpitGuestCard, HousekeepingTaskStatus, Reservation } from '@/types';
-import { NeedsAnswerSection } from '@/features/stays/NeedsAnswerSection';
+import { GroupAnswerDrawer } from '@/features/stays/GroupAnswerDrawer';
+import { NeedsAnswerList, type GroupQuestion } from '@/features/stays/NeedsAnswerList';
 import { useNeedsAnswer } from '@/features/stays/hooks';
 import { useCashBoard } from '@/features/cash/hooks';
 import { formatMoney } from '@/lib/utils/money';
@@ -66,6 +67,8 @@ export function TodayPage() {
   const { newBooking, openBooking, openUnit } = useDeskPanels();
   const board = useCockpitBoard();
   const website = useLiveBookings({ status: 'PENDING', source: 'WEBSITE' }, hasPerm('reservations.read'));
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [group, setGroup] = useState<GroupQuestion | null>(null);
   const answers = useNeedsAnswer(hasPerm('reservations.read'));
   const cash = useCashBoard(hasPerm('cash.take'));
   const checkIn = useCheckIn();
@@ -141,8 +144,20 @@ export function TodayPage() {
           )}
           {asked.length > 0 && (
             <Section title="Needs an answer" count={asked.length} empty="" hint="Nobody has told the app what happened to these.">
-              <NeedsAnswerSection rows={asked} />
+              <NeedsAnswerList rows={asked} ticked={ticked} onTick={setTicked} onAskTogether={setGroup} />
             </Section>
+          )}
+
+          {/* Out here, not in the list: answering the last ones empties the list, and the box that
+              holds their Undo must not vanish with it. */}
+          {group && (
+            <GroupAnswerDrawer
+              {...group}
+              onClose={(answered) => {
+                setGroup(null);
+                if (answered) setTicked([]);
+              }}
+            />
           )}
 
           <Section
