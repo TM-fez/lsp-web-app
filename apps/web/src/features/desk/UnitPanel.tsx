@@ -6,15 +6,16 @@ import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthStore } from '@/store/auth';
 import { useRooms } from '@/features/rooms/hooks';
-import { useCockpitBoard, useHousekeepingTransition } from '@/features/cockpit/hooks';
-import { housekeepingTone, isAssignable, roomStatusTone, taskActionLabel } from '@/features/cockpit/status';
+import { useTurn } from '@/features/housekeeping/hooks';
+import { actionLabel, canDoAction, nextAction } from '@/features/housekeeping/util';
+import { housekeepingTone, isAssignable, roomStatusTone } from '@/features/cockpit/status';
 import { MaintenanceFormDrawer } from '@/features/maintenance/MaintenanceFormDrawer';
-import type { HousekeepingAction } from '@/lib/api/housekeeping';
-import type { HousekeepingTaskStatus, Reservation } from '@/types';
+import type { Reservation } from '@/types';
 import { UnitExtrasButton } from '@/features/stays/UnitExtrasButton';
-import { useLiveBookings } from './hooks';
+import { useLiveBookings, useUnits } from './hooks';
 import { useDeskPanels } from './panels';
 import { BookingRow } from './BookingRow';
+import { UnitRecord } from './UnitRecord';
 import { dayLabel } from './util';
 
 interface Props {
@@ -22,11 +23,6 @@ interface Props {
   onClose: () => void;
 }
 
-const NEXT_CLEAN_STEP: Record<Exclude<HousekeepingTaskStatus, 'DONE'>, HousekeepingAction> = {
-  OPEN: 'start',
-  CLEANING: 'inspect',
-  INSPECTED: 'ready',
-};
 const AHEAD = new Set<Reservation['status']>(['PENDING', 'CONFIRMED', 'CHECKED_IN']);
 
 /** Plain words for a unit's state — what staff would say out loud. */
@@ -48,16 +44,15 @@ function unitStateLabel(status: string): string {
 export function UnitPanel({ roomId, onClose }: Props) {
   const hasPerm = useAuthStore((s) => s.hasPerm);
   const { openBooking, newBooking } = useDeskPanels();
-  const board = useCockpitBoard();
+  const { units, isLoading, isError } = useUnits();
   const { data: rooms } = useRooms();
-  const clean = useHousekeepingTransition();
+  const clean = useTurn();
   const bookings = useLiveBookings({ room_id: roomId }, hasPerm('reservations.read'));
   const [reporting, setReporting] = useState(false);
 
-  const unit = board.data?.units.find((u) => u.room_id === roomId);
-  const task = board.data?.housekeeping_queue.find((q) => q.room_id === roomId);
-  const step = task && task.task_status !== 'DONE' ? NEXT_CLEAN_STEP[task.task_status] : null;
-  const stepLabel = task ? taskActionLabel[task.task_status] : null;
+  const unit = units.find((u) => u.room_id === roomId);
+  // Same step, words and permissions as the Cleaning screen.
+  const step = unit ? nextAction[unit.housekeeping_status] : null;
   const ahead = (bookings.data?.data ?? [])
     .filter((r) => AHEAD.has(r.status) && r.id !== unit?.reservation_id)
     .sort((a, b) => a.check_in_date.localeCompare(b.check_in_date))
@@ -72,10 +67,12 @@ export function UnitPanel({ roomId, onClose }: Props) {
             <DialogTitle>
               <span className="sr-only">Opening this unit…</span>
             </DialogTitle>
-            {board.isError ? (
+            {isError ? (
               <p className="text-sm text-terra">Couldn’t load this unit. Close this and try again.</p>
-            ) : (
+            ) : isLoading ? (
               <Spinner className="h-6 w-6" />
+            ) : (
+              <p className="text-sm text-muted">This unit isn’t in the list any more. It may have been removed.</p>
             )}
           </div>
         ) : (
@@ -112,7 +109,7 @@ export function UnitPanel({ roomId, onClose }: Props) {
             )}
 
             {/* The one cleaning step this unit is waiting for. */}
-            {step && stepLabel && hasPerm('housekeeping.update') && (
+            {step && canDoAction(step, hasPerm) && (
               <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-paper p-4">
                 <div className="text-sm text-ink">This unit is waiting for housekeeping.</div>
                 <Button
@@ -121,7 +118,7 @@ export function UnitPanel({ roomId, onClose }: Props) {
                   disabled={clean.isPending}
                   onClick={() => clean.mutate({ roomId, action: step })}
                 >
-                  {stepLabel}
+                  {actionLabel[step]}
                 </Button>
               </div>
             )}
@@ -152,6 +149,8 @@ export function UnitPanel({ roomId, onClose }: Props) {
                 ))}
               </section>
             )}
+
+            {unit.room && <UnitRecord room={unit.room} status={unit.status} onRemoved={onClose} />}
           </>
         )}
         <MaintenanceFormDrawer

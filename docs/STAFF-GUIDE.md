@@ -29,8 +29,26 @@ nobody came **and** nothing was paid. Everything else waits for you. It never ch
 | Record a guest who already came and went | **Bookings** → **Record a past stay** |
 | Give a discount (only before it’s confirmed) | Open the booking → **Price details**. Small ones count straight away if the owner has set a limit; bigger ones wait for a manager |
 
+## Units: one list, one card
+
+**Units → All units** shows every unit. Tap one to open its card.
+
+| I want to… | Do this |
+|---|---|
+| See who is in a unit, or who comes next | Tap the unit |
+| Close a unit | Tap the unit → **Close for repairs** or **Take out of service**. If guests are still booked, the app asks first |
+| Open it again | Tap the unit → **Reopen unit** |
+| Change its name, type, owner, Booking.com link or QR code | Tap the unit → **Edit details** |
+| Add a unit | **Add unit**, at the top of the list |
+
+You only see the buttons your job allows. The old “Unit details” screen is now this card.
+
 ## Cleaners
 
+- **Units → Cleaning** opens on what is **still to do**. Tap a box (To clean, In progress…) to see only those,
+  or **All units** to see everything.
+- Press **Start cleaning**, then tick the **Checklist**. Someone else inspects it and signs it off.
+- **Tablet board** is the same work, full screen, for the tablet on the wall.
 - On the unit, press **Cash or extras**.
 - **Guest gave me cash** — type how much. It shows as money *you* are holding.
 - **Add an extra charge** — for example, a broken lamp.

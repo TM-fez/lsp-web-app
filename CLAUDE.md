@@ -213,8 +213,8 @@ These are real invariants. Breaking one is a production bug, not a style issue.
    `contacts_email_unique`), so the loser becomes a reused or flagged record, never a generic clash.
    (c) `email_shared` follows the email: true only when "Save anyway" was used AND another live guest
    really has it; a changed email decides it afresh.
-   **R8 (2026-10-05, UX).** (a) The Units "still has bookings" question opens under that unit's row and
-   names it. (b) A fully refunded booking's badge reads "fully refunded", not "paid". (c) **Refund from the
+   **R8 (2026-10-05, UX).** (a) The Units "still has bookings" question opens under that unit's buttons
+   (on its card, `UnitRecord`) and names it. (b) A fully refunded booking's badge reads "fully refunded", not "paid". (c) **Refund from the
    booking** (`RefundFromBooking` in the reservation drawer, read-only cancelled view included): offered
    with `invoices.refund` on a cancelled/no-show booking still holding money or a live one paid beyond its
    total; it refunds the latest receipt with something left (`folioInvoices` now returns
@@ -391,6 +391,10 @@ one of its perm-gated tabs. Screens kept their old URLs; `/desk*` and `/reservat
 Notifications link to `/reservations/<id>` and `/maintenance/<id>`, which open that record in place.
 - **Today (`/`) is the first screen after login**, in the order the day happens (leaving → units being
   readied → arriving → website). Every live list refreshes itself (`DESK_LIVE_MS`).
+- **One Units list, one Cleaning screen (2026-12-28).** `/units` serves everyone with `rooms.read`; `useUnits()`
+  reads the live board only with `cockpit.read`, so maintenance and accounts see no guest names. Closing,
+  reopening and editing a unit live on its card. `/housekeeping` holds the whole queue; the tablet board stays
+  separate. `/rooms` and `/housekeeping/all` redirect. A page's heading is its tab's name.
 - Anything named opens in place through `useDeskPanels()` (booking / guest / unit / new booking) — one
   panel at a time, never a jump to another screen to search again.
 - **A booking opens as a summary** (`BookingDrawer`): money owed, then one button per job, one section

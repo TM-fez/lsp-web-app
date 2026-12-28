@@ -5,12 +5,10 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { LeadsPage } from '@/features/leads/LeadsPage';
 import { GuestsPage } from '@/features/guests/GuestsPage';
-import { HousekeepingDashboardPage } from '@/features/housekeeping/HousekeepingDashboardPage';
 import { HousekeepingPage } from '@/features/housekeeping/HousekeepingPage';
 import { HousekeepingBoardPage } from '@/features/housekeeping/HousekeepingBoardPage';
 import { MaintenanceDashboardPage } from '@/features/maintenance/MaintenanceDashboardPage';
 import { MaintenancePage } from '@/features/maintenance/MaintenancePage';
-import { RoomsPage } from '@/features/rooms/RoomsPage';
 import { PropertiesPage } from '@/features/properties/PropertiesPage';
 import { PricingPage } from '@/features/pricing/PricingPage';
 import { UsersPage } from '@/features/users/UsersPage';
@@ -84,13 +82,11 @@ export const router = createBrowserRouter([
               { path: '/calendar', element: <CalendarPage /> },
               { path: '/leads', element: <LeadsPage /> },
               { path: '/guests', element: <GuestsPage /> },
-              { path: '/housekeeping', element: <HousekeepingDashboardPage /> },
-              { path: '/housekeeping/all', element: <HousekeepingPage /> },
+              { path: '/housekeeping', element: <HousekeepingPage /> },
               { path: '/maintenance', element: <MaintenanceDashboardPage /> },
               { path: '/maintenance/all', element: <MaintenancePage /> },
               { path: '/maintenance/:id', element: <MaintenancePage /> },
               { path: '/properties', element: <PropertiesPage /> },
-              { path: '/rooms', element: <RoomsPage /> },
               { path: '/pricing', element: <PricingPage /> },
               { path: '/users', element: <UsersPage /> },
               { path: '/expenses', element: <ExpensesPage /> },
@@ -116,6 +112,9 @@ export const router = createBrowserRouter([
   // Old addresses — in bookmarks, and in notifications already sent.
   { path: '/reservations', element: <Navigate to="/bookings" replace /> },
   { path: '/reservations/:id', element: <OldBookingLink /> },
+  // (2026-12) One Units list and one Cleaning screen: the second list and the full queue moved in.
+  { path: '/rooms', element: <Navigate to="/units" replace /> },
+  { path: '/housekeeping/all', element: <Navigate to="/housekeeping?show=all" replace /> },
   { path: '/desk', element: <Navigate to="/" replace /> },
   { path: '/desk/bookings', element: <Navigate to="/bookings" replace /> },
   { path: '/desk/units', element: <Navigate to="/units" replace /> },

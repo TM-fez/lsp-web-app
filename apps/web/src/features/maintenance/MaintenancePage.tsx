@@ -109,7 +109,7 @@ export function MaintenancePage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center flex-wrap gap-3 justify-between">
         <div>
-          <h1 className="font-display text-4xl text-ink">Maintenance</h1>
+          <h1 className="font-display text-4xl text-ink">All repairs</h1>
           <p className="text-sm text-slate-500">{countLabel}</p>
         </div>
         {canCreate && (
@@ -149,7 +149,7 @@ export function MaintenancePage() {
         </div>
       ) : isError ? (
         <EmptyState
-          title="Couldn’t load work orders"
+          title="Couldn’t load repairs"
           description="The server didn’t respond. Check the API is running and try again."
           action={
             <Button variant="outline" onClick={() => refetch()}>

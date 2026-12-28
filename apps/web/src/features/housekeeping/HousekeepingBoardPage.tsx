@@ -44,7 +44,7 @@ export function HousekeepingBoardPage() {
     <div className="min-h-screen bg-slate-100 p-4 sm:p-6">
       <div className="mb-4 flex items-center justify-between">
         <div>
-          <h1 className="font-display text-3xl text-ink">Housekeeping board</h1>
+          <h1 className="font-display text-3xl text-ink">Cleaning board</h1>
           {/* Never claim "Live" while the last fetch is failing — this board is read
               off a tablet on wifi, and a stale board that looks current is worse than
               one that admits it is stale. */}

@@ -37,17 +37,15 @@ const PROTECTED: Record<string, { sample: string; api: string | null }> = {
   '/housekeeping/board': { sample: '/housekeeping/board', api: 'housekeeping.read' },
   '/bookings': { sample: '/bookings', api: 'reservations.read' },
   '/bookings/:id': { sample: '/bookings/1', api: 'reservations.read' },
-  '/units': { sample: '/units', api: 'cockpit.read' },
+  '/units': { sample: '/units', api: 'rooms.read' },
   '/calendar': { sample: '/calendar', api: 'reservations.read' },
   '/leads': { sample: '/leads', api: 'crm.leads.read' },
   '/guests': { sample: '/guests', api: 'crm.contacts.read' },
   '/housekeeping': { sample: '/housekeeping', api: 'housekeeping.read' },
-  '/housekeeping/all': { sample: '/housekeeping/all', api: 'housekeeping.read' },
   '/maintenance': { sample: '/maintenance', api: 'maintenance.read' },
   '/maintenance/all': { sample: '/maintenance/all', api: 'maintenance.read' },
   '/maintenance/:id': { sample: '/maintenance/1', api: 'maintenance.read' },
   '/properties': { sample: '/properties', api: 'properties.read' },
-  '/rooms': { sample: '/rooms', api: 'rooms.read' },
   '/pricing': { sample: '/pricing', api: 'pricing.read' },
   '/users': { sample: '/users', api: 'users.read' },
   '/expenses': { sample: '/expenses', api: 'expenses.read' },
@@ -68,6 +66,7 @@ const PROTECTED: Record<string, { sample: string; api: string | null }> = {
 // '/' is handled by HomeRoute (section 4). Pages that open to the public or just redirect:
 const PUBLIC = ['/login', '/stay', '/stay/manage', '/stay/checkin', '/enquire'];
 const REDIRECTS = [
+  '/rooms', '/housekeeping/all',
   '/owner-statements', '/reservations', '/reservations/:id', '/desk', '/desk/bookings', '/desk/units', '/desk/guests', '*',
 ];
 // Properties is deliberately stricter than its API: reading the list is open to many roles
@@ -146,7 +145,7 @@ describe('the menu', () => {
     );
     const names = (label: string) => within(screen.getAllByRole('navigation', { name: label })[0]!).getAllByRole('link').map((a) => a.textContent);
     expect(names('Main')).toEqual(['Today', 'Units', 'Money']);
-    expect(names('Units')).toEqual(['All units', 'Cleaning', 'Unit details']);
+    expect(names('Units')).toEqual(['All units', 'Cleaning']);
     expect(screen.getByRole('link', { name: 'My account' })).toHaveAttribute('href', '/settings');
   });
 });

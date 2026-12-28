@@ -26,7 +26,11 @@ export function useRooms(opts: { refetchInterval?: number } = {}) {
 
 function useInvalidate() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: ROOMS_KEY });
+  // The unit tiles and card read their live state from the board, so both must refresh.
+  return () => {
+    qc.invalidateQueries({ queryKey: ROOMS_KEY });
+    qc.invalidateQueries({ queryKey: ['cockpit-board'] });
+  };
 }
 
 export function useCreateRoom() {
@@ -119,9 +123,9 @@ const STATUS_FN: Record<RoomStatusAction, (id: string, confirm?: boolean) => Pro
 };
 
 const STATUS_MSG: Record<RoomStatusAction, string> = {
-  maintenance: 'Unit set to maintenance',
+  maintenance: 'Unit closed for repairs',
   'out-of-service': 'Unit taken out of service',
-  restore: 'Unit restored to available',
+  restore: 'Unit open for bookings again',
 };
 
 export function useRoomStatusAction() {

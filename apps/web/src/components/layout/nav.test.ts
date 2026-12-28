@@ -22,6 +22,15 @@ describe('the six places', () => {
     expect(money.tabs.map((t) => t.to)).toEqual(['/finance', '/invoices', '/payments', '/cash', '/overrides']);
   });
 
+  it('has one Units list for everyone who may see units, after the repairs for maintenance', () => {
+    const units = (role: string) => placesFor(as(role)).find((p) => p.id === 'units')!.tabs.map((t) => t.label);
+    expect(units('reception')).toEqual(['All units', 'Cleaning']);
+    expect(units('operations')).toEqual(['All units', 'Cleaning', 'Repairs']);
+    expect(units('accounts')).toEqual(['All units']);
+    expect(units('maintenance')).toEqual(['Repairs', 'All units']);
+    expect(units('contractor')).toEqual(['Repairs']);
+  });
+
   it('never lists the same screen twice', () => {
     const all = PLACES.flatMap((p) => p.tabs.map((t) => t.to));
     expect(new Set(all).size).toBe(all.length);
