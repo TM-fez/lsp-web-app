@@ -52,7 +52,7 @@ export function BookingsPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl text-ink">Bookings</h1>
-          <p className="text-sm text-slate-500">Find any stay by guest or unit. The Calendar tab shows the weeks ahead.</p>
+          <p className="text-sm text-slate-500">Find any stay by guest or unit. Calendar in the menu shows the weeks ahead.</p>
         </div>
         {hasPerm('reservations.create') && (
           <div className="flex flex-wrap gap-2">
