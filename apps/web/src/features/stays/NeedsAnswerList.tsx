@@ -10,6 +10,8 @@ import { useAuthStore } from '@/store/auth';
 
 interface Props {
   rows: NeedsAnswerRow[];
+  /** Set while several are being answered at once: tick boxes replace each line’s own buttons. */
+  ticks?: { ids: string[]; disabled: boolean; toggle: (id: string) => void };
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * stay nobody recorded, a guest past their leaving day. Each answer opens the booking on that one
  * question; only an unpaid no-show is ever closed for them, and the line says when.
  */
-export function NeedsAnswerList({ rows }: Props) {
+export function NeedsAnswerList({ rows, ticks }: Props) {
   const hasPerm = useAuthStore((s) => s.hasPerm);
   const { openBooking } = useDeskPanels();
   const checkIn = useCheckIn();
@@ -30,8 +32,22 @@ export function NeedsAnswerList({ rows }: Props) {
           key={r.id}
           booking={r}
           note={noteFor(r)}
+          lead={
+            ticks && (
+              <label className="flex cursor-pointer items-center px-2">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-forest"
+                  aria-label={`Tick ${r.guest_name}, ${r.room_code}`}
+                  checked={ticks.ids.includes(r.id)}
+                  disabled={ticks.disabled}
+                  onChange={() => ticks.toggle(r.id)}
+                />
+              </label>
+            )
+          }
           action={
-            r.question === 'STILL_IN' ? (
+            ticks ? undefined : r.question === 'STILL_IN' ? (
               r.occupancy_id && hasPerm('checkins.update') ? (
                 <>
                   {canAnswer && (

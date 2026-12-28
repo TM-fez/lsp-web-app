@@ -17,11 +17,17 @@ import { useDeskPanels } from './panels';
 import { BookingRow } from './BookingRow';
 import { useDebounced } from './useDebounced';
 
-const FILTERS: { key: ReservationStatus | 'ALL'; label: string }[] = [
+type Filter = ReservationStatus | 'PAST' | 'ALL';
+
+/**
+ * Past stays goes by the calendar, not by what somebody remembered to press: once the leaving day
+ * comes, a booking moves there from Waiting / Confirmed by itself, answered or not.
+ */
+const FILTERS: { key: Filter; label: string }[] = [
   { key: 'PENDING', label: 'Waiting to confirm' },
   { key: 'CONFIRMED', label: 'Confirmed' },
   { key: 'CHECKED_IN', label: 'Staying now' },
-  { key: 'CHECKED_OUT', label: 'Left' },
+  { key: 'PAST', label: 'Past stays' },
   { key: 'CANCELLED', label: 'Cancelled' },
   { key: 'NO_SHOW', label: 'Didn’t arrive' },
   { key: 'BLOCKED', label: 'Booking.com, no guest yet' },
@@ -71,10 +77,16 @@ export function BookingsPage() {
   );
 }
 
+function byFilter(f: Filter): { status?: ReservationStatus; stage?: 'past' | 'current' } {
+  if (f === 'ALL') return {};
+  if (f === 'PAST') return { stage: 'past' };
+  return f === 'PENDING' || f === 'CONFIRMED' ? { status: f, stage: 'current' } : { status: f };
+}
+
 function BookingList() {
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 300);
-  const [status, setStatus] = useState<ReservationStatus | 'ALL'>('PENDING');
+  const [status, setStatus] = useState<Filter>('PENDING');
   const [source, setSource] = useState<ReservationSource | 'ALL'>('ALL');
   const [page, setPage] = useState(1);
   // A new search or filter starts from page 1.
@@ -83,7 +95,7 @@ function BookingList() {
     search: term || undefined,
     // A name search looks across every status — "where is Mr Kgosi's booking?" shouldn't
     // depend on guessing whether it was confirmed yet.
-    status: term || status === 'ALL' ? undefined : status,
+    ...(term ? {} : byFilter(status)),
     source: source === 'ALL' ? undefined : source,
     page,
   });
