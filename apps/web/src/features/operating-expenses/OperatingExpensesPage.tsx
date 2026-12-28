@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Banknote, Plus, Pencil, Trash2, Paperclip } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -151,7 +152,13 @@ export function OperatingExpensesPage() {
             <span className="h-px w-10 bg-ink" /> Finance · Gaborone
           </div>
           <h1 className="font-display text-4xl text-ink sm:text-5xl">Operating costs</h1>
-          <p className="mt-2 text-sm text-muted">Rent, payroll, utilities and other overheads behind the P&amp;L.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted">
+            The bills for running the business — rent, payroll, utilities, supplies. You add these yourself.
+            {/* The P&L adds repairs from the repair itself, so typing one here would count it twice. */}
+            {hasPerm('expenses.read') && (
+              <> A contractor’s bill for a repair is already under <Link to="/expenses" className="text-forest underline underline-offset-2">Repair costs</Link>, so don’t add it here as well.</>
+            )}
+          </p>
         </div>
         <div className="flex items-end gap-4">
           {view === 'costs' && rows.length > 0 && (
@@ -161,7 +168,7 @@ export function OperatingExpensesPage() {
             </div>
           )}
           {view === 'costs' && canCreate && (
-            <Button variant="primary" onClick={openNew}><Plus className="mr-1.5 h-4 w-4" />Add cost</Button>
+            <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={openNew}><Plus className="mr-1.5 h-4 w-4" />Add cost</Button>
           )}
         </div>
       </header>

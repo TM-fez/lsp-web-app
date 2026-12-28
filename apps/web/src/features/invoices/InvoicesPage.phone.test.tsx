@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAuthStore } from '@/store/auth';
 
@@ -41,7 +42,7 @@ describe('InvoicesPage on a phone', () => {
   afterEach(() => { window.matchMedia = original; });
 
   it('shows each invoice as a card — no sideways table — with amount, status, due date and the action', () => {
-    render(<InvoicesPage />);
+    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     const card = screen.getByTestId('invoice-card-i1');
     expect(within(card).getByText('INV-PHONE-1')).toBeInTheDocument();

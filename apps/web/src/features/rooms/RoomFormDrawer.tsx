@@ -209,7 +209,7 @@ export function RoomFormDrawer({ open, onOpenChange, room, canDelete }: Props) {
               <option value="LANDLORD">Third-party landlord</option>
             </Select>
             <span className="text-xs text-slate-500">
-              Repair costs on this unit are attributed to its owner in Expenses.
+              Repair costs on this unit are attributed to its owner under Repair costs.
             </span>
           </div>
 

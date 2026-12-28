@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { useActivePropertyStore } from '@/store/activeProperty';
@@ -10,7 +10,7 @@ import { LifestyleMark } from '@/components/brand/LifestyleMark';
 import { PropertySwitcher } from '@/components/layout/PropertySwitcher';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { RouteGuard } from '@/components/layout/RouteGuard';
-import { placesFor, titleForPath, whereIs, type Place } from '@/components/layout/nav';
+import { groupsOf, placesFor, titleForPath, whereIs, type Place } from '@/components/layout/nav';
 import { DeskPanelsProvider } from './DeskPanels';
 
 /**
@@ -18,6 +18,8 @@ import { DeskPanelsProvider } from './DeskPanels';
  * on a phone or upright tablet, where a thumb reaches them), and the current place's tabs under them. It replaced
  * the sidebar and its Operations / Finance / Admin switch — staff had to know which of three
  * menus held a screen before they could look for it.
+ *
+ * (2026-12-28) A tab that holds several screens (Money) gets a second, quieter row under it.
  */
 export function DeskShell() {
   const hasPerm = useAuthStore((s) => s.hasPerm);
@@ -29,6 +31,8 @@ export function DeskShell() {
   const places = placesFor(hasPerm);
   const here = whereIs(pathname);
   const tabs = places.find((p) => p.id === here?.place.id)?.tabs ?? [];
+  const groups = groupsOf(tabs);
+  const group = groups.find((g) => g.screens.some((t) => t.to === here?.tab.to));
 
   useEffect(() => {
     document.title = titleForPath(pathname);
@@ -75,24 +79,45 @@ export function DeskShell() {
           </div>
         </header>
 
-        {tabs.length > 1 && (
+        {groups.length > 1 && (
           <nav
             aria-label={here!.place.label}
-            className="flex shrink-0 gap-5 overflow-x-auto border-b border-line bg-paper px-4 md:px-8"
+            className="flex shrink-0 gap-4 overflow-x-auto border-b border-line bg-paper px-4 md:gap-5 md:px-8"
           >
-            {tabs.map((t) => (
-              <NavLink
+            {groups.map((g) => (
+              <Link
+                key={g.label}
+                to={g.screens[0]!.to}
+                // "page" only when the link IS this page; with several screens the row below says which.
+                aria-current={g !== group ? undefined : g.screens.length > 1 ? 'true' : 'page'}
+                className={cn(
+                  'whitespace-nowrap border-b-2 py-2.5 text-sm',
+                  g === group ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink',
+                )}
+              >
+                {g.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+
+        {group && group.screens.length > 1 && (
+          <nav
+            aria-label={`${here!.place.label}: ${group.label}`}
+            className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-cream px-2 py-1.5 md:px-6"
+          >
+            {group.screens.map((t) => (
+              <Link
                 key={t.to}
                 to={t.to}
-                className={({ isActive }) =>
-                  cn(
-                    'whitespace-nowrap border-b-2 py-2.5 text-sm',
-                    isActive ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink',
-                  )
-                }
+                aria-current={t.to === here?.tab.to ? 'page' : undefined}
+                className={cn(
+                  'whitespace-nowrap rounded-md px-2 py-1.5 text-[13px]',
+                  t.to === here?.tab.to ? 'bg-cream-2 text-ink' : 'text-muted hover:text-ink',
+                )}
               >
                 {t.label}
-              </NavLink>
+              </Link>
             ))}
           </nav>
         )}

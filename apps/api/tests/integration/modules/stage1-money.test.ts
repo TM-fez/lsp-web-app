@@ -918,6 +918,13 @@ describe('4. GET /invoices honours the filters it is asked for', () => {
     expect((await run({ property_id: propA, outstanding: true })).mine).toEqual(['NOPROP', 'OVERDUE', 'PART']);
   });
 
+  it('oldest_first: turns the order round — newest first stays the default', async () => {
+    const order = async (f: object) => (await run({ property_id: propA, outstanding: true, ...f })).data.map((r) => r.id);
+    const newest = await order({});
+    expect(newest.at(-1)).toBe(ids.OVERDUE); // issued 10 days ago
+    expect(await order({ oldest_first: true })).toEqual([...newest].reverse());
+  });
+
   // Re-test 2026-10-04: "Incoming" = owed but not late — the other half of "Unpaid".
   it('incoming: open and NOT yet overdue', async () => {
     expect((await run({ property_id: propA, incoming: true })).mine).toEqual(['PART']);

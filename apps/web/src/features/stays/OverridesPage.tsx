@@ -11,7 +11,7 @@ import { formatMoney } from '@/lib/utils/money';
 import { useOverrides } from './hooks';
 import { OVERRIDE_LABEL } from './util';
 
-/** (091) Money → Overrides: every time somebody changed what the app worked out, who, and why. */
+/** (091) Money → Owed → Overrides: every time somebody changed what the app worked out, who, and why. */
 export function OverridesPage() {
   const { openBooking } = useDeskPanels();
   const [page, setPage] = useState(1);

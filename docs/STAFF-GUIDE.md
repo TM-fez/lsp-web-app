@@ -43,12 +43,30 @@ Answered several at once? Press **Undo all** before you close the box, or undo t
 
 ## Accounts and managers
 
-- **Money → Cash** — press **Count and receive**, type what you counted. If it doesn’t match, say why.
+**Money** has up to five tabs. You only see the ones your job needs.
+
+| Tab | What is in it |
+|---|---|
+| **Owed** | **Overview** (how much is owed), **Invoices** (who owes it, mark paid, refund), **Overrides** |
+| **Payments & cash** | **Payments** (every payment, and whether it went through), **Cash** (who is holding it) |
+| **Costs** | **Repair costs** and **Operating costs** — see below |
+| **Payroll** | Salaries |
+| **Reports** | **Reports**, **Owner statements**, **Trends** |
+
+**Which cost goes where?**
+- **Repair costs** — what a contractor charged for a repair. It comes from **Units → Repairs** by itself.
+  You only approve it and match it to the bank.
+- **Operating costs** — rent, power, supplies and other bills. You add these yourself.
+- Don’t type a repair bill into Operating costs as well, or it is counted twice.
+
+**Who hasn’t paid?** **Money → Owed → Invoices → Unpaid**. The oldest is at the top.
+
+- **Money → Payments & cash → Cash** — press **Count and receive**, type what you counted. If it doesn’t match, say why.
   You can’t count your own cash; somebody else has to.
 - After the bank, type the **deposit slip number**.
-- **Money → Overrides** — every discount, price change, crossed-off extra and written-off debt: who and why.
+- **Money → Owed → Overrides** — every discount, price change, crossed-off extra and written-off debt: who and why.
 - Managers can also **set the price yourself** and take an extra off a bill. Only the admin can **write off** a debt.
-- **Money → Reports** — includes *Where guests come from*.
+- **Money → Reports → Reports** — includes *Where guests come from*.
 
 ## Safer login (please do this if you handle money)
 

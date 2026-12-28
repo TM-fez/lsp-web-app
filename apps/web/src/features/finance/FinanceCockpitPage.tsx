@@ -1,10 +1,11 @@
-import { Button } from '@/components/ui/button';
+import { Link } from 'react-router-dom';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils/cn';
 import { useReceivables } from './hooks';
 import { HeldOnCancelledSection } from './HeldOnCancelledSection';
-import type { AgingBucket, AgingBucketKey, OutstandingInvoice, PropertyReceivable } from '@/types';
+import type { AgingBucket, AgingBucketKey, PropertyReceivable } from '@/types';
 
 // Ageing runs fresh → stale: forest (current) through terra to a deep red (90+).
 const AGING: Record<AgingBucketKey, { label: string; color: string }> = {
@@ -107,6 +108,25 @@ export function FinanceCockpitPage() {
             />
           ) : (
             <>
+              {/* (2026-12-28) The unpaid invoices were listed here AND under Invoices, where they can
+                  be marked paid. One list now: this screen says how much, Invoices says who. */}
+              <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper p-5">
+                <div>
+                  <h2 className="font-display text-xl text-ink">Who owes it</h2>
+                  <p className="text-sm text-muted">The unpaid invoices are listed under Invoices, oldest first.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link to="/invoices?show=unpaid" className={buttonVariants({ variant: 'primary' })}>
+                    See unpaid ({s.open_invoices})
+                  </Link>
+                  {s.overdue_count > 0 && (
+                    <Link to="/invoices?show=overdue" className={buttonVariants({ variant: 'outline' })}>
+                      See overdue ({s.overdue_count})
+                    </Link>
+                  )}
+                </div>
+              </section>
+
               <section className="rounded-lg border border-line bg-paper p-5">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="font-display text-xl text-ink">Ageing</h2>
@@ -147,53 +167,6 @@ export function FinanceCockpitPage() {
                           <td className="px-4 py-3.5 text-right tabnum text-muted">{p.count}</td>
                           <td className="px-4 py-3.5 text-right tabnum text-muted">
                             {s.total_receivable > 0 ? `${Math.round((p.amount / s.total_receivable) * 100)}%` : '—'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section>
-                <h2 className="mb-3 font-display text-xl text-ink">Outstanding invoices</h2>
-                {data.invoices.length < s.open_invoices && (
-                  <p className="mb-3 text-xs text-muted">
-                    Showing the {data.invoices.length} oldest of {s.open_invoices} — the totals above include all of them.
-                  </p>
-                )}
-                <div className="overflow-x-auto rounded-lg border border-line bg-paper">
-                  <table className="min-w-[40rem] whitespace-nowrap md:whitespace-normal w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.18em] text-muted">
-                        <th className="px-4 py-3.5 font-medium">Invoice</th>
-                        <th className="px-4 py-3.5 font-medium">Bill to</th>
-                        <th className="px-4 py-3.5 font-medium">Property</th>
-                        <th className="px-4 py-3.5 text-right font-medium">Age</th>
-                        <th className="px-4 py-3.5 text-right font-medium">Due</th>
-                        <th className="px-4 py-3.5 text-right font-medium">Amount</th>
-                        <th className="px-4 py-3.5 text-right font-medium" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.invoices.map((i: OutstandingInvoice) => (
-                        <tr key={i.id} className="border-b border-line last:border-0 hover:bg-cream-2">
-                          <td className="px-4 py-3.5 tabnum text-ink">
-                            {i.number}
-                            <span className="ml-2 text-[11px] uppercase tracking-[0.14em] text-muted">{i.kind}</span>
-                          </td>
-                          <td className="px-4 py-3.5 text-char">{i.bill_to_name ?? '—'}</td>
-                          <td className="px-4 py-3.5 text-muted">{i.property_name ?? 'Unattributed'}</td>
-                          <td className={cn('px-4 py-3.5 text-right tabnum', i.days_outstanding > 90 ? 'text-terra' : 'text-muted')}>
-                            {i.days_outstanding}d
-                          </td>
-                          <td className={cn('px-4 py-3.5 text-right', i.days_overdue > 0 ? 'text-terra' : 'text-muted')}>
-                            {i.days_overdue > 0 ? `${i.days_overdue}d overdue` : i.due_date ? 'On time' : '—'}
-                          </td>
-                          <td className="px-4 py-3.5 text-right tabnum text-ink" title={fullPula(i.total_amount)}>{compactPula(i.total_amount)}</td>
-                          <td className="px-4 py-3.5 text-right">
-                            <button type="button" onClick={() => window.open(`/invoices/${i.id}/print`, '_blank')}
-                              className="text-xs text-forest hover:underline">View</button>
                           </td>
                         </tr>
                       ))}

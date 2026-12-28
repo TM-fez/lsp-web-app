@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 
 // (R6 item 20) CBD owed P500 on an invoice raised today, and the cockpit's "Oldest debt"
@@ -23,7 +24,7 @@ import { FinanceCockpitPage } from './FinanceCockpitPage';
 
 describe('FinanceCockpitPage — debt raised today', () => {
   it('never says "nothing outstanding" while money is owed', () => {
-    render(<FinanceCockpitPage />);
+    render(<MemoryRouter><FinanceCockpitPage /></MemoryRouter>);
     expect(screen.queryByText('nothing outstanding')).not.toBeInTheDocument();
     expect(screen.getByText('raised today')).toBeInTheDocument();
   });

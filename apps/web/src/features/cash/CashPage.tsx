@@ -15,7 +15,7 @@ import { useAuthStore } from '@/store/auth';
 import { useBankCash, useCashBoard, useReceiveCash } from './hooks';
 
 /**
- * (091) Money → Cash: where every note is right now. With a person → counted by somebody else →
+ * (091) Money → Payments & cash → Cash: where every note is right now. With a person → counted by somebody else →
  * in the bank. Staff see only what they hold themselves; Accounts and managers see all of it.
  */
 export function CashPage() {

@@ -200,6 +200,7 @@ export class InvoicesRepository {
         .where(sql<boolean>`(invoices.due_date IS NULL OR invoices.due_date >= ${propertyToday()})`);
     }
 
+    const direction = filters.oldest_first ? 'asc' : 'desc';
     const offset = (pagination.page - 1) * pagination.limit;
     const [data, [{ total }], [totals]] = await Promise.all([
       listed
@@ -217,8 +218,8 @@ export class InvoicesRepository {
           sql<string | null>`to_char(rsv.check_in_date, 'YYYY-MM-DD')`.as('check_in_date'),
           sql<string | null>`to_char(rsv.check_out_date, 'YYYY-MM-DD')`.as('check_out_date'),
         ])
-        .orderBy('invoices.created_at', 'desc')
-        .orderBy('invoices.id', 'desc')
+        .orderBy('invoices.created_at', direction)
+        .orderBy('invoices.id', direction)
         .limit(pagination.limit)
         .offset(offset)
         .execute(),

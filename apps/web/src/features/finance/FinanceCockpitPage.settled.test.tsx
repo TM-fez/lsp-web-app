@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 
 // (R5 retest) A property with nothing outstanding but a cancelled booking still holding
@@ -27,7 +28,7 @@ import { FinanceCockpitPage } from './FinanceCockpitPage';
 
 describe('FinanceCockpitPage with nothing outstanding', () => {
   it('still shows money held on a cancelled booking', () => {
-    render(<FinanceCockpitPage />);
+    render(<MemoryRouter><FinanceCockpitPage /></MemoryRouter>);
     expect(screen.getByText('All settled')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Cancelled with money held' })).toBeInTheDocument();
     expect(screen.getByText('Kagiso')).toBeInTheDocument();

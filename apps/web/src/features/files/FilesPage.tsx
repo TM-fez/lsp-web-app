@@ -65,7 +65,7 @@ const FILING: { key: FilingCategory; label: string; hint: string }[] = [
 const LINK_TO: Record<NonNullable<LibraryFile['link_kind']>, { path: string; noun: string } | null> = {
   reservation: { path: '/reservations', noun: 'Booking' },
   invoice: { path: '/invoices', noun: 'Invoice' },
-  operating_expense: { path: '/operating-expenses', noun: 'Expense' },
+  operating_expense: { path: '/operating-expenses', noun: 'Operating cost' },
   work_order: { path: '/maintenance/all', noun: 'Repair' },
   room: { path: '/rooms', noun: 'Unit' },
   user: { path: '/users', noun: 'Staff' },
