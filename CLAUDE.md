@@ -381,11 +381,11 @@ export function useCreateRoom() {
 - `components/ui/` is hand-written shadcn-*style*, not CLI-generated. `Dialog` is styled as a
   right-side drawer — hence `*FormDrawer.tsx`.
 
-**Six places, one frame (Review 2026-12).** ✅ Owner decision: fewer screens, nothing removed. The
+**Seven places, one frame (Review 2026-12).** ✅ Owner decision: fewer screens, nothing removed. The
 sidebar, the Operations / Finance / Admin switch, the classic cockpit and the separate reservations
 page are gone. Everything signed-in renders inside `DeskShell` (`features/desk/`): **Today, Bookings,
-Units, Guests, Money, Settings**, each with tabs. `PLACES` in `components/layout/nav.ts` is the only
-menu definition — a new screen is a *tab of one of the six*, never a seventh place, and its `perm`
+Calendar, Units, Guests, Money, Settings**, each with tabs (Calendar went back into the top menu at the owner’s request, 2026-12-28). `PLACES` in `components/layout/nav.ts` is the only
+menu definition — a new screen is a *tab of an existing place*, never an eighth, and its `perm`
 drives the menu, the route guard and the browser-tab title. A place shows only if the person can open
 one of its perm-gated tabs. Screens kept their old URLs; `/desk*` and `/reservations(/:id)` redirect.
 Notifications link to `/reservations/<id>` and `/maintenance/<id>`, which open that record in place.
